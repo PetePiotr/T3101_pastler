@@ -1,70 +1,120 @@
-% Quellen der Studienarbeit (aus Kapitel 10 der Markdown-Fassung übernommen)
-% TODO vor der Abgabe: bei allen @online-Einträgen urldate = {JJJJ-MM-TT} ergänzen.
+% Literatur- und Quellenverzeichnis (BibLaTeX, Stil IEEE)
+% TODO vor der Abgabe: bei Einträgen mit url ein urldate = {JJJJ-MM-TT} ergänzen.
 
-@misc{Aufgabe,
-	author = {Stiehler, Ralph},
-	title = {Aufgabenstellung Studienarbeit „Netzwerkfähiges Datenerfassungssystem (DAQ)“},
-	howpublished = {Duale Hochschule Baden-Württemberg},
-	year = {2026}
+% ---------------- Fachliteratur ----------------
+
+@book{Schnell2019,
+	editor = {Schnell, Gerhard and Wiedemann, Bernhard},
+	title = {Bussysteme in der Automatisierungs- und Prozesstechnik: Grundlagen, Systeme und Anwendungen der industriellen Kommunikation},
+	edition = {9},
+	publisher = {Springer Vieweg},
+	location = {Wiesbaden},
+	year = {2019},
+	doi = {10.1007/978-3-658-23688-5}
 }
 
-@misc{PfenningREADME,
-	author = {Pfenning, Martin},
-	title = {Energielogger: Testen gegen Prod (für Herrn Pastler)},
-	note = {README mit Anhang A „Schnittstelle Geräte → Energielogger (Version 1)“ und Anhang B „Test-Client“, Stand 04.11.2026},
-	year = {2026}
+@book{Tanenbaum2021,
+	author = {Tanenbaum, Andrew S. and Feamster, Nick and Wetherall, David J.},
+	title = {Computer Networks},
+	edition = {6},
+	publisher = {Pearson},
+	location = {Hoboken},
+	year = {2021}
 }
 
-@software{PfenningPackage,
-	author = {Pfenning, Martin},
-	title = {ESPHome-Package energielogger},
-	note = {Dateien energielogger.yaml, energielogger.h, Beispielkonfiguration sensor-gateway.yaml und Test-Client neues\_geraet.py},
-	year = {2026}
+@book{Eckert2023,
+	author = {Eckert, Claudia},
+	title = {IT-Sicherheit: Konzepte -- Verfahren -- Protokolle},
+	edition = {11},
+	publisher = {De Gruyter Oldenbourg},
+	location = {Berlin, Boston},
+	year = {2023}
 }
 
-@software{gaslogger,
-	title = {gas\_logger},
-	note = {Open-Source-Projekt, der Aufgabenstellung beigefügt. [Autor/URL ergänzen]}
+@inproceedings{Bellare1996,
+	author = {Bellare, Mihir and Canetti, Ran and Krawczyk, Hugo},
+	title = {Keying Hash Functions for Message Authentication},
+	booktitle = {Advances in Cryptology -- CRYPTO '96},
+	series = {Lecture Notes in Computer Science},
+	volume = {1109},
+	publisher = {Springer},
+	location = {Berlin, Heidelberg},
+	year = {1996},
+	pages = {1--15},
+	doi = {10.1007/3-540-68697-5_1}
 }
 
-@manual{DS18B20,
-	organization = {{Maxim Integrated (Analog Devices)}},
-	title = {DS18B20 Programmable Resolution 1-Wire Digital Thermometer},
-	note = {Datenblatt}
+@book{Gamma1994,
+	author = {Gamma, Erich and Helm, Richard and Johnson, Ralph and Vlissides, John},
+	title = {Design Patterns: Elements of Reusable Object-Oriented Software},
+	publisher = {Addison-Wesley},
+	location = {Reading, MA},
+	year = {1994}
 }
 
-@manual{SDM230,
-	organization = {{Eastron Electronic}},
-	title = {SDM230 Series},
-	note = {Datenblatt/Bedienungsanleitung (Papierfassung)}
+@misc{Fowler2004,
+	author = {Fowler, Martin},
+	title = {Inversion of Control Containers and the Dependency Injection pattern},
+	year = {2004},
+	url = {https://martinfowler.com/articles/injection.html}
 }
 
-@online{UbidotsSDM230,
-	organization = {{Ubidots Help Center}},
-	title = {Connect Eastron SDM230 to Ubidots over Modbus RTU},
-	url = {https://help.ubidots.com/en/articles/9860091-connect-eastron-sdm230-to-ubidots-over-modbus-rtu}
+@book{Tufte2001,
+	author = {Tufte, Edward R.},
+	title = {The Visual Display of Quantitative Information},
+	edition = {2},
+	publisher = {Graphics Press},
+	location = {Cheshire, CT},
+	year = {2001}
 }
+
+% ---------------- Normen, Spezifikationen, RFCs ----------------
 
 @manual{ModbusAP,
 	organization = {{Modbus Organization}},
-	title = {Modbus Application Protocol Specification V1.1b3},
-	year = {2012}
+	title = {MODBUS Application Protocol Specification V1.1b3},
+	year = {2012},
+	url = {https://modbus.org/docs/Modbus_Application_Protocol_V1_1b3.pdf}
 }
 
 @manual{ModbusSerial,
 	organization = {{Modbus Organization}},
-	title = {Modbus over Serial Line Specification and Implementation Guide V1.02},
-	year = {2006}
+	title = {MODBUS over Serial Line: Specification and Implementation Guide V1.02},
+	year = {2006},
+	url = {https://modbus.org/docs/Modbus_over_serial_line_V1_02.pdf}
+}
+
+@manual{ModbusTCP,
+	organization = {{Modbus Organization}},
+	title = {MODBUS Messaging on TCP/IP Implementation Guide V1.0b},
+	year = {2006},
+	url = {https://modbus.org/docs/Modbus_Messaging_Implementation_Guide_V1_0b.pdf}
 }
 
 @manual{TIA485,
-	title = {TIA/EIA-485-A: Electrical Characteristics of Generators and Receivers for Use in Balanced Digital Multipoint Systems},
-	organization = {{Telecommunications Industry Association}}
+	organization = {{Telecommunications Industry Association}},
+	title = {TIA-485-A: Electrical Characteristics of Generators and Receivers for Use in Balanced Digital Multipoint Systems},
+	year = {1998}
 }
 
 @manual{IEC62053-21,
-	title = {IEC 62053-21: Electricity metering equipment -- Particular requirements -- Static meters for AC active energy (classes 0,5, 1 and 2)},
-	organization = {{International Electrotechnical Commission}}
+	organization = {{International Electrotechnical Commission}},
+	title = {IEC 62053-21: Electricity metering equipment -- Particular requirements -- Part 21: Static meters for AC active energy (classes 0,5, 1 and 2)},
+	year = {2020}
+}
+
+@manual{IEEE754,
+	organization = {{IEEE}},
+	title = {IEEE Standard for Floating-Point Arithmetic (IEEE Std 754-2019)},
+	year = {2019},
+	doi = {10.1109/IEEESTD.2019.8766229}
+}
+
+@manual{FIPS180,
+	organization = {{National Institute of Standards and Technology}},
+	title = {Secure Hash Standard (SHS), FIPS PUB 180-4},
+	year = {2015},
+	doi = {10.6028/NIST.FIPS.180-4}
 }
 
 @techreport{RFC2104,
@@ -73,124 +123,197 @@
 	type = {RFC},
 	number = {2104},
 	institution = {IETF},
-	year = {1997}
+	year = {1997},
+	doi = {10.17487/RFC2104}
+}
+
+@techreport{RFC3022,
+	author = {Srisuresh, Pyda and Egevang, Kjeld},
+	title = {Traditional IP Network Address Translator (Traditional NAT)},
+	type = {RFC},
+	number = {3022},
+	institution = {IETF},
+	year = {2001},
+	doi = {10.17487/RFC3022}
+}
+
+@techreport{RFC6598,
+	author = {Weil, Jason and Kuarsingh, Victor and Donley, Chris and Liljenstolpe, Christopher and Azinger, Marla},
+	title = {IANA-Reserved IPv4 Prefix for Shared Address Space},
+	type = {RFC},
+	number = {6598},
+	institution = {IETF},
+	year = {2012},
+	doi = {10.17487/RFC6598}
 }
 
 @techreport{RFC5905,
-	author = {Mills, David and others},
+	author = {Mills, David and Martin, Jim and Burbank, Jack and Kasch, William},
 	title = {Network Time Protocol Version 4: Protocol and Algorithms Specification},
 	type = {RFC},
 	number = {5905},
 	institution = {IETF},
 	year = {2010},
-	note = {SNTP: RFC 4330}
+	doi = {10.17487/RFC5905}
 }
 
-@techreport{RFC6598,
-	author = {Weil, Jason and others},
-	title = {IANA-Reserved IPv4 Prefix for Shared Address Space},
+@techreport{RFC4330,
+	author = {Mills, David},
+	title = {Simple Network Time Protocol (SNTP) Version 4 for IPv4, IPv6 and OSI},
 	type = {RFC},
-	number = {6598},
+	number = {4330},
 	institution = {IETF},
-	year = {2012}
+	year = {2006},
+	doi = {10.17487/RFC4330}
 }
 
-@online{WaveshareP4,
-	organization = {{Waveshare}},
+@techreport{RFC8446,
+	author = {Rescorla, Eric},
+	title = {The Transport Layer Security (TLS) Protocol Version 1.3},
+	type = {RFC},
+	number = {8446},
+	institution = {IETF},
+	year = {2018},
+	doi = {10.17487/RFC8446}
+}
+
+% ---------------- Datenblätter und Herstellerunterlagen ----------------
+
+@manual{DS18B20,
+	organization = {{Maxim Integrated (heute Analog Devices)}},
+	title = {DS18B20: Programmable Resolution 1-Wire Digital Thermometer},
+	note = {Datenblatt},
+	url = {https://www.analog.com/media/en/technical-documentation/data-sheets/DS18B20.pdf}
+}
+
+@misc{AN148,
+	author = {{Analog Devices (vormals Maxim Integrated)}},
+	title = {Guidelines for Reliable Long Line 1-Wire Networks},
+	note = {Application Note 148},
+	url = {https://www.analog.com/en/resources/technical-articles/guidelines-for-reliable-long-line-1wire-networks.html}
+}
+
+@manual{TIRS485,
+	organization = {{Texas Instruments}},
+	title = {The RS-485 Design Guide},
+	note = {Application Report SLLA272D},
+	year = {2021},
+	url = {https://www.ti.com/lit/pdf/slla272}
+}
+
+@manual{SDM230,
+	organization = {{Eastron Electronic}},
+	title = {SDM230-Modbus: Single Phase Two Module DIN Rail Meter},
+	note = {Datenblatt und Bedienungsanleitung}
+}
+
+@misc{UbidotsSDM230,
+	author = {{Ubidots}},
+	title = {Connect Eastron SDM230 to Ubidots over Modbus RTU},
+	note = {Registerliste},
+	url = {https://help.ubidots.com/en/articles/9860091-connect-eastron-sdm230-to-ubidots-over-modbus-rtu}
+}
+
+@manual{ESP32P4,
+	organization = {{Espressif Systems}},
+	title = {ESP32-P4 Series Datasheet},
+	url = {https://www.espressif.com/sites/default/files/documentation/esp32-p4_datasheet_en.pdf}
+}
+
+@misc{WaveshareP4,
+	author = {{Waveshare}},
 	title = {ESP32-P4-WIFI6-POE-ETH},
 	note = {Waveshare Wiki},
 	url = {https://www.waveshare.com/wiki/ESP32-P4-WIFI6-POE-ETH}
 }
 
-@online{WaveshareRS485,
-	organization = {{Waveshare}},
+@misc{WaveshareRS485,
+	author = {{Waveshare}},
 	title = {TTL TO RS485 (C)},
 	note = {Waveshare Wiki},
 	url = {https://www.waveshare.com/wiki/TTL_TO_RS485_(C)}
 }
 
-@online{BerryBase,
-	organization = {{BerryBase}},
-	title = {Produktseiten ESP32-P4-WIFI6-POE-ETH und TTL-zu-RS485-Konverter (C)},
-	note = {[URL ergänzen]}
+@misc{ESPIDF,
+	author = {{Espressif Systems}},
+	title = {ESP-IDF Programming Guide},
+	url = {https://docs.espressif.com/projects/esp-idf/en/latest/esp32p4/}
 }
 
-@online{ESPHomeDevices,
-	organization = {{ESPHome Devices}},
-	title = {Waveshare ESP32 P4 ETH},
-	url = {https://devices.esphome.io/devices/Waveshare-ESP32-P4-ETH/}
+@misc{ESPHomeSDM,
+	author = {{ESPHome}},
+	title = {Eastron SDM Energy Monitor},
+	url = {https://esphome.io/components/sensor/sdm_meter.html}
 }
 
-@online{ESPHome2025.6,
-	organization = {{ESPHome}},
+@misc{ESPHome2025.6,
+	author = {{ESPHome}},
 	title = {ESPHome 2025.6.0: ESP-IDF 5.3.2, OpenThread, and new ESP32 variants},
 	date = {2025-06-18},
 	url = {https://esphome.io/blog/2025/06/18/esphome-2025-6/}
 }
 
-@online{ESPHomeSDM,
-	organization = {{ESPHome}},
-	title = {Eastron SDM Energy Monitor (sdm\_meter)},
-	url = {https://esphome.io/components/sensor/sdm_meter.html}
-}
-
-@online{HACommunity,
-	organization = {{Home Assistant Community}},
-	title = {Waveshare ESP32-P4-WIFI6-POE-ETH},
-	url = {https://community.home-assistant.io/t/waveshare-esp32-p4-wifi6-poe-eth/985217}
-}
+% ---------------- Software ----------------
 
 @software{ArduinoESP32,
 	author = {{Espressif Systems}},
-	title = {Arduino-ESP32-Core},
+	title = {Arduino core for the ESP32},
 	version = {3.2.0},
 	url = {https://github.com/espressif/arduino-esp32}
-}
-
-@online{ESPIDF,
-	organization = {{Espressif Systems}},
-	title = {ESP-IDF Programming Guide (Task Watchdog, NVS, SNTP)},
-	url = {https://docs.espressif.com}
-}
-
-@software{pioarduino,
-	author = {{pioarduino}},
-	title = {platform-espressif32},
-	url = {https://github.com/pioarduino/platform-espressif32}
 }
 
 @software{OneWireNg,
 	author = {Stolarz, Piotr},
 	title = {OneWireNg},
+	version = {0.14.1},
 	url = {https://github.com/pstolarz/OneWireNg}
+}
+
+@software{OneWire,
+	author = {Stoffregen, Paul},
+	title = {OneWire},
+	version = {2.3.8},
+	url = {https://github.com/PaulStoffregen/OneWire}
 }
 
 @software{DallasTemperature,
 	author = {Burton, Miles and others},
-	title = {Arduino-Temperature-Control-Library},
+	title = {Arduino Temperature Control Library},
+	version = {4.0.6},
 	url = {https://github.com/milesburton/Arduino-Temperature-Control-Library}
 }
 
 @software{eModbus,
 	author = {Melis, Bert and Harwerth, Michael},
 	title = {eModbus},
+	version = {1.7.4},
 	url = {https://github.com/eModbus/eModbus}
 }
 
-@software{AsyncTCP,
-	author = {{ESP32Async}},
-	title = {AsyncTCP},
-	url = {https://github.com/ESP32Async/AsyncTCP}
+% ---------------- Projektunterlagen ----------------
+
+@misc{Aufgabe,
+	author = {Stiehler, Ralph},
+	title = {Aufgabenstellung zur Studienarbeit „Netzwerkfähiges Datenerfassungssystem (DAQ)“},
+	howpublished = {DHBW Mosbach},
+	year = {2026}
 }
 
-@software{ArduinoJson,
-	author = {Blanchon, Benoît},
-	title = {ArduinoJson},
-	url = {https://github.com/bblanchon/ArduinoJson}
+@misc{PfenningREADME,
+	author = {Pfenning, Martin},
+	title = {Energielogger: Testen gegen Prod},
+	note = {Projektdokumentation mit Anhang A „Schnittstelle Geräte → Energielogger (Version 1)“, Stand 04.11.2026},
+	year = {2026}
 }
 
-@software{OneWire,
-	author = {Stoffregen, Paul},
-	title = {OneWire},
-	url = {https://github.com/PaulStoffregen/OneWire}
+@software{PfenningPackage,
+	author = {Pfenning, Martin},
+	title = {ESPHome-Package energielogger},
+	note = {Projektunterlage},
+	year = {2026}
+}
+
+@software{gaslogger,
+	title = {gas\_logger},
+	note = {Open-Source-Projekt, der Aufgabenstellung beigefügt. [Autor/URL ergänzen]}
 }

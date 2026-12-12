@@ -1,162 +1,54 @@
 %!TEX root = ../../main.tex
-% Automatisch aus studienarbeit/02_Aufgabenstellung_und_Abgrenzung.md erzeugt, danach frei editierbar.
 
-\hypertarget{sec:2}{%
-\chapter{Aufgabenstellung, Ausgangslage und Abgrenzung}\label{sec:2}}
+\chapter{Aufgabenstellung und Abgrenzung}\label{sec:2}
 
-\hypertarget{sec:2.1}{%
-\section{Aufgabenstellung}\label{sec:2.1}}
+\section{Aufgabenstellung}\label{sec:2.1}
 
-Die Aufgabenstellung von Prof. Dr. Ralph Stiehler lautet im Wortlaut:
+Die Aufgabenstellung von Prof.~Dr.~Ralph Stiehler lautet im Wortlaut \cite{Aufgabe}:
 
-\begin{quote}
+\begin{quote}\small\begin{spacing}{1}\sloppy
 Im Rahmen der Studienarbeit soll ein netzwerkfähiges Datenerfassungssystem (DAQ) zur kontinuierlichen Erfassung und Speicherung von Temperaturen (einer Heizungsanlage) und Verbrauchsdaten von Modbus-Stromzählern aufgebaut werden.
 
 Als Grundlage wird im Anhang die Datei gas\_logger.zip bereitgestellt. Das darin enthaltene Open-Source-System überträgt bereits Messwerte von einem ESP32 an ein PHP-Skript auf einen externen Server und speichert sie in MySQL. Durch die aktive Übertragung der Daten zum Server kann das System auch hinter einem LTE-Router ohne feste öffentliche IP-Adresse betrieben werden. Das Konzept soll aufgegriffen und erweitert werden.
 
 Folgende Aufgaben sind zu bearbeiten:
-
 \begin{itemize}
-\tightlist
-\item
-  Einrichtung einer PHP-Webanwendung und SQL-Datenbank zur Annahme und Speicherung der Messdaten.
-\item
-  Anschluss und zyklisches Auslesen von mindestens zwölf 1-Wire-Temperatursensoren am ESP sowie Übertragung der Messwerte an den Server.
-\item
-  Auslesen von Modbus-Stromzählern über eine Modbus/Ethernet-Schnittstelle und ebenfalls Übertragung und Speicherung der Messdaten.
+\item Einrichtung einer PHP-Webanwendung und SQL-Datenbank zur Annahme und Speicherung der Messdaten.
+\item Anschluss und zyklisches Auslesen von mindestens zwölf 1-Wire-Temperatursensoren am ESP sowie Übertragung der Messwerte an den Server.
+\item Auslesen von Modbus-Stromzählern über eine Modbus/Ethernet-Schnittstelle und ebenfalls Übertragung und Speicherung der Messdaten.
 \end{itemize}
 
 Der erforderliche Aufbau auf der 230-V-Seite (inkl. Modbus-LAN-Gateway) und die benötigte Hardware sowie Zugangsdaten zu einem kommerziellen Webserver mit PHP- und SQL-Unterstützung werden vom Betreuer zur Verfügung gestellt.
 
 Ziel der Arbeit ist ein funktionsfähiger Prototyp, der die verschiedenen Messdaten zuverlässig erfasst, über das Internet überträgt und zur späteren Auswertung dauerhaft in einer Datenbank speichert und visualisiert.
-\end{quote}
+\end{spacing}\end{quote}
 
-Aus dem Text lassen sich drei Kernaufgaben und ein übergeordnetes Ziel ablesen. Die Kernaufgaben sind (1) die serverseitige Annahme und Speicherung, (2) die Temperaturerfassung mit mindestens zwölf 1-Wire-Sensoren und (3) die Erfassung von Modbus-Stromzählern. Das übergeordnete Ziel ist ein \emph{funktionsfähiger Prototyp}, der Daten \emph{zuverlässig} erfasst, \emph{über das Internet} überträgt, \emph{dauerhaft} speichert und \emph{visualisiert}. Die Begriffe „zuverlässig`` und „dauerhaft`` sind dabei nicht nur als Wunsch zu verstehen, sondern als prüfbare Anforderungen: Das System muss Ausfälle von Sensoren, Zählern und Netzverbindung erkennen und sinnvoll behandeln, und es muss über einen längeren Zeitraum unbeaufsichtigt laufen. Kapitel~\ref{sec:4} leitet daraus konkrete Anforderungen ab.
+\enquote{Zuverlässig} und \enquote{dauerhaft} sind als prüfbare Anforderungen zu verstehen: Das System muss Ausfälle von Fühlern, Zählern und Netz erkennen und unbeaufsichtigt weiterlaufen. Eine verbindliche Anzahl und Lage der Messstellen wurde im Projektverlauf nicht festgelegt. Die Firmware ist daher für eine variable Fühlerzahl ausgelegt; im Versuchsaufbau wurden bis zu neun Fühler gleichzeitig betrieben (Abschnitt~\ref{sec:8.4}). Aus gas\_logger übernimmt die Arbeit das Push-Prinzip und die Trennung von Erfassung und Auswertung. \offen{gas\_logger.zip sichten und kurz beschreiben: Hardware, Datenformat, Authentifizierung, Datenbank}
 
-\hypertarget{sec:2.2}{%
-\section{Ausgangssystem gas\_logger}\label{sec:2.2}}
+\section{Veränderung des Rahmens}\label{sec:2.2}
 
-Das der Aufgabenstellung beigefügte Projekt \emph{gas\_logger} ist ein Open-Source-System, bei dem ein ESP32 Messwerte per HTTP an ein PHP-Skript auf einem externen Webserver sendet, das die Werte in einer MySQL-Datenbank ablegt. Der für diese Arbeit entscheidende Gedanke ist die \textbf{Richtung des Verbindungsaufbaus}: Nicht der Server fragt das Gerät ab, sondern das Gerät meldet sich von sich aus beim Server. Damit funktioniert das System auch dann, wenn sich das Gerät hinter einem Router befindet, der von außen nicht erreichbar ist (vgl. Abschnitt~\ref{sec:3.7}).
+Ursprünglich sah der Projektplan vom 12.10.2026 einen eigenen PHP-Endpunkt mit MySQL-Datenbank nach dem Vorbild von gas\_logger vor. Kurz darauf war stattdessen eine Python-Schnittstelle im Gespräch, die eine andere Person entwickeln sollte. Dafür entstanden ein eigenes Datenmodell und ein Test-Empfänger (Abschnitt~\ref{sec:7.4}). Am 16.10.2026 legte der Betreuer fest, dass drei Studienarbeiten (Pfenning, Wagner, Pastler) eine gemeinsame Plattform mit klar abgegrenzten Beiträgen nutzen. Diese Plattform, der Energielogger von Martin Pfenning, ist eine Laravel-Anwendung mit MySQL-Datenbank bei einem kommerziellen Webhoster. Seit dem 04.11.2026 stehen ihre Geräteschnittstelle in Version~1, ein ESPHome-Package für die Übertragung und ein Test-Client zur Verfügung \cite{PfenningREADME, PfenningPackage}.
 
-\begin{quote}
-\offen{ergänzen} Die Datei \texttt{gas\_\allowbreak{}logger.\allowbreak{}zip} lag während der Konzeptphase nicht vor und konnte deshalb nicht im Detail analysiert werden. Vor der Abgabe sollte hier kurz beschrieben werden: verwendete Hardware und Sensorik, Aufbau des PHP-Skripts, Datenformat (z. B. GET-Parameter oder JSON), Authentifizierung, Datenbanktabellen, Darstellung. Anschließend lassen sich die Erweiterungen dieser Arbeit gegenüber gas\_logger tabellarisch gegenüberstellen (z. B. Anzahl und Art der Sensoren, Modbus, Signatur statt Klartext-Schlüssel, Pufferung, Plausibilitätsprüfung, Ethernet/PoE).
-\end{quote}
+\section{Eigenleistung und Fremdleistung}\label{sec:2.3}
 
-Unabhängig von den Details übernimmt diese Arbeit drei Grundideen aus gas\_logger:
-
-\begin{enumerate}
-\def\labelenumi{\arabic{enumi}.}
-\tightlist
-\item
-  \textbf{Push statt Pull:} Das Gerät baut jede Verbindung selbst auf.
-\item
-  \textbf{Trennung von Erfassung und Auswertung:} Das Gerät erfasst und sendet, der Server speichert und wertet aus.
-\item
-  \textbf{Kostengünstige Standardkomponenten:} ESP32-Mikrocontroller, handelsübliche Sensoren, ein gewöhnlicher Webhoster mit PHP und MySQL.
-\end{enumerate}
-
-\hypertarget{sec:2.3}{%
-\section{Veränderung des Rahmens während der Bearbeitung}\label{sec:2.3}}
-
-Die Aufgabenstellung wurde während der Bearbeitung in zwei Schritten durch Absprachen verändert. Diese Veränderungen werden hier offen dargestellt, weil sie erklären, warum die serverseitige Teilaufgabe in dieser Arbeit nicht selbst umgesetzt, sondern über eine gemeinsame Plattform gelöst wurde.
+Damit die drei Arbeiten trotz gemeinsamer Plattform getrennt bewertbar bleiben, hält die Schnittstellenbeschreibung eine Aufteilung der Beiträge fest \cite[Anhang A.7]{PfenningREADME}. Tabelle~\ref{tab:2.1} fasst sie für diese Arbeit zusammen.
 
 \begingroup\small
-\begin{xltabular}{\textwidth}{l >{\raggedright\arraybackslash\hsize=0.97\hsize}X >{\raggedright\arraybackslash\hsize=1.03\hsize}X}
-\caption{Veränderung des Rahmens während der Bearbeitung \label{tab:2.1}}\\
+\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash\hsize=0.8\hsize}X >{\raggedright\arraybackslash\hsize=1.2\hsize}X}
+\caption{Abgrenzung der Beiträge} \label{tab:2.1}\\
 \toprule
-\textbf{Zeitpunkt} & \textbf{Änderung} & \textbf{Folge für diese Arbeit} \\
+\textbf{Eigenleistung} & \textbf{Fremdleistung bzw. bereitgestellt} \\
 \midrule
 \endfirsthead
-\multicolumn{3}{l}{\footnotesize\emph{Fortsetzung}}\\
 \toprule
-\textbf{Zeitpunkt} & \textbf{Änderung} & \textbf{Folge für diese Arbeit} \\
+\textbf{Eigenleistung} & \textbf{Fremdleistung bzw. bereitgestellt} \\
 \midrule
 \endhead
 \bottomrule
 \endlastfoot
-12.10.2026 & Ursprünglicher Plan: eigener PHP-Endpunkt und MySQL-Datenbank nach dem Vorbild von gas\_logger & Projektplan mit Arbeitspaket „PHP-Anwendung und MySQL`` \\
-12.10.2026 & Als Ziel wird eine Python-API genannt, die eine andere Person entwickelt & Die Firmware sendet JSON an eine Python-API; dazu entstehen eine eigene Schnittstellenbeschreibung, ein eigenes Datenmodell und ein Test-Empfänger in Python \\
-16.10.2026 & Der Betreuer wünscht eine \textbf{gemeinsame Plattform} für drei Studienarbeiten (Pfenning, Wagner, Pastler) mit klar abgegrenzten Beiträgen & Die Plattform „Energielogger`` von Martin Pfenning (Laravel/PHP, MySQL) übernimmt Datenannahme und Speicherung \\
-04.11.2026 & Pfenning stellt Schnittstelle Version 1, ein ESPHome-Package und einen Test-Client bereit & Eigener Teil: Messgerät (Client) sowie Darstellung der Temperatur- und Stromverläufe im Portal \\
-\end{xltabular}
-\endgroup
-
-Die Vorarbeiten aus der Phase vor der gemeinsamen Plattform (eigene Schnittstelle, Datenmodell, Test-Empfänger, HTTP-Client in der Firmware) sind nicht verloren. Sie haben die Anforderungen an die Datenübertragung geschärft und werden in Kapitel~\ref{sec:7.5} als Entwurfsstudie beschrieben.
-
-\hypertarget{sec:2.4}{%
-\section{Gemeinsame Plattform „Energielogger`` und Abgrenzung der Beiträge}\label{sec:2.4}}
-
-Der Energielogger ist eine Webanwendung auf Basis des PHP-Frameworks Laravel mit einer MySQL-Datenbank, betrieben bei einem kommerziellen Webhoster. Er stellt eine einheitliche Schnittstelle bereit, über die beliebige Messgeräte ihre Werte einliefern können, verwaltet Gebäude, Wohnungen, Zähler, Benutzer und Rechte und bietet Vermietern und Mietern Verbrauchsauswertungen \cite{PfenningREADME}.
-
-Damit die drei Studienarbeiten trotz gemeinsamer Plattform eigenständig bewertbar bleiben, hält die Schnittstellenbeschreibung eine Abgrenzung der Beiträge fest (Anhang A.7 des README, dort als „Vorschlag`` bezeichnet):
-
-\begingroup\small
-\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash\hsize=0.90\hsize}X >{\raggedright\arraybackslash\hsize=0.79\hsize}X >{\raggedright\arraybackslash\hsize=1.31\hsize}X}
-\caption{Abgrenzung der Beiträge (nach \cite{PfenningREADME}, Anhang A.7) \label{tab:2.2}}\\
-\toprule
-\textbf{Teil} & \textbf{Verantwortlich} & \textbf{Inhalt} \\
-\midrule
-\endfirsthead
-\multicolumn{3}{l}{\footnotesize\emph{Fortsetzung}}\\
-\toprule
-\textbf{Teil} & \textbf{Verantwortlich} & \textbf{Inhalt} \\
-\midrule
-\endhead
-\bottomrule
-\endlastfoot
-Plattform (Server) & Pfenning & Datenannahme (Ingest, Anmeldung), Benutzer und Rechte, Gebäude, Wohnungen, Zähler, Verbrauchsauswertung, Betrieb beim Hoster \\
-Schnittstelle & Pfenning, abgestimmt mit Pastler und Wagner & Format, Abläufe, Konventionen \\
-Firmware-Package \texttt{energielogger} & Pfenning & Anmeldung, Secret, Warteschlange, signierter Upload, Diagnose \\
-wM-Bus-Gateway & Pfenning & Wasser- und Wärmezähler \\
-\textbf{Temperaturen und Strom} & \textbf{Pastler} & \textbf{ESP mit 12 1-Wire-Fühlern und Modbus-Stromzählern; Darstellung dieser Messwerte im Portal (Temperaturverläufe der Heizungsanlage, Stromverbrauch)} \\
-wM-Bus mit FHEM & Wagner & Gateway mit MQTT an FHEM \\
-\end{xltabular}
-\endgroup
-
-\textbf{Eigenleistung dieser Arbeit} sind demnach:
-
-\begin{itemize}
-\tightlist
-\item
-  Auswahl, Auslegung und Verdrahtung der Messhardware (Board, Fühler, Busaufteilung, RS485-Anbindung des Zählers),
-\item
-  die Firmware zur Erfassung der Temperaturen und Zählerwerte einschließlich Plausibilitätsprüfung, Dekodierung und Fehlerbehandlung,
-\item
-  die Beschreibung der Sensoren gegenüber der Plattform (Schlüssel, Messgrößen, Einheiten),
-\item
-  die Anbindung an die Plattform, entweder durch Einsatz und Konfiguration des vorhandenen Package oder durch einen eigenen Client (Entscheidung siehe Kapitel~\ref{sec:4.5}),
-\item
-  die Inbetriebnahme und der Dauertest,
-\item
-  die Visualisierung der Temperatur- und Stromverläufe.
-\end{itemize}
-
-\textbf{Fremdleistung} sind die Serverplattform, die Schnittstelle Version 1, das ESPHome-Package \texttt{energielogger} und der Test-Client. Sie werden in dieser Arbeit nur so weit beschrieben, wie es für das Verständnis des eigenen Teils nötig ist, und als Quelle zitiert. Gleiches gilt für den Aufbau auf der 230-V-Seite, den laut Aufgabenstellung der Betreuer stellt.
-
-\hypertarget{sec:2.5}{%
-\section{Zuordnung der Teilaufgaben zur Umsetzung}\label{sec:2.5}}
-
-Die folgende Tabelle ordnet jede Teilaufgabe der Aufgabenstellung der Umsetzung zu und nennt den Stand. Sie wird zum Abschluss der Arbeit (Kapitel~\ref{sec:9}) erneut aufgegriffen.
-
-\begingroup\small
-\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash\hsize=0.95\hsize}X >{\raggedright\arraybackslash\hsize=1.30\hsize}X >{\raggedright\arraybackslash\hsize=0.74\hsize}X}
-\caption{Zuordnung der Teilaufgaben zur Umsetzung \label{tab:2.3}}\\
-\toprule
-\textbf{Teilaufgabe laut Aufgabenstellung} & \textbf{Umsetzung} & \textbf{Stand} \\
-\midrule
-\endfirsthead
-\multicolumn{3}{l}{\footnotesize\emph{Fortsetzung}}\\
-\toprule
-\textbf{Teilaufgabe laut Aufgabenstellung} & \textbf{Umsetzung} & \textbf{Stand} \\
-\midrule
-\endhead
-\bottomrule
-\endlastfoot
-PHP-Webanwendung und SQL-Datenbank & Plattform Energielogger (Laravel 13, PHP 8.5, MySQL 8.0); eigenes Datenmodell und Test-Empfänger als Vorarbeit & Fremdleistung, eigene Vorarbeit getestet \\
-≥ 12 1-Wire-Sensoren zyklisch auslesen & Klasse \texttt{TemperatureSensors}, bis zu 4 Busse × 16 Sensoren, Plausibilitätsprüfung & am realen Aufbau getestet \offen{Messwerte einfügen} \\
-Übertragung an den Server & Schnittstelle Version 1 (Anmeldung, HMAC-signierter Upload) über ESPHome-Package oder eigenen Client; Gerät im Portal konfigurierbar & am realen Aufbau getestet \\
-Modbus-Stromzähler über Modbus/Ethernet & Eastron SDM230 über Modbus RTU (RS485); Modbus TCP über Gateway implementiert und austauschbar & am realen Aufbau getestet \offen{Messwerte einfügen} \\
-Dauerhafte Speicherung & Energielogger (MySQL) & Fremdleistung \\
-Visualisierung & Temperatur- und Stromverläufe im Portal & \offen{Stand einfügen} \\
+Busaufteilung, Verdrahtung und Pinbelegung der Messtechnik & Auswahl und Bereitstellung der Hardware (Board, Fühler, Zähler, RS485-Wandler, Gateway) sowie Aufbau der 230-V-Seite: Betreuer \\
+Firmware zur Erfassung, Plausibilitätsprüfung, Dekodierung und Fehlerbehandlung & Serverplattform, Geräteschnittstelle Version~1, ESPHome-Package und Test-Client: M.~Pfenning \\
+Beschreibung der Messpunkte gegenüber der Plattform, Anbindung des Geräts & Bibliotheken für 1-Wire und Modbus (Abschnitt~\ref{sec:6.1}) \\
+Inbetriebnahme, Tests und Darstellung der Temperatur- und Stromverläufe & \\
 \end{xltabular}
 \endgroup

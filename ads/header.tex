@@ -82,6 +82,8 @@
 %%%%%%% Ergänzungen für die Studienarbeit %%%%%%%
 \usepackage{microtype}     % bessere Zeilenumbrüche
 \setlength{\emergencystretch}{1.5em}
+\usepackage{siunitx}       % Zahlen und Einheiten: \SI{750}{\milli\second}
+\sisetup{locale=DE}
 \usepackage{booktabs}      % \toprule, \midrule, \bottomrule
 \usepackage{array}
 \usepackage{xltabular}     % tabularx-Tabellen mit Seitenumbruch
@@ -95,7 +97,7 @@
 
 % Platzhalter für noch fehlende Abbildungen
 \newcommand{\platzhalter}[1]{%
-  \fbox{\parbox[c][4cm][c]{0.8\textwidth}{\centering\offen{#1}}}}
+  \fbox{\parbox[c][2.5cm][c]{0.8\textwidth}{\centering\offen{#1}}}}
 
 % Unicode-Zeichen aus dem Markdown-Text, die pdfLaTeX nicht kennt
 \DeclareUnicodeCharacter{2212}{\ensuremath{-}}

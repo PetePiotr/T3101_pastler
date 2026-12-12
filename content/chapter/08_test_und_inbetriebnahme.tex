@@ -1,0 +1,341 @@
+%!TEX root = ../../main.tex
+% Automatisch aus studienarbeit/08_Test_und_Inbetriebnahme.md erzeugt, danach frei editierbar.
+
+\hypertarget{sec:8}{%
+\chapter{Verifikation, Inbetriebnahme und Dauertest}\label{sec:8}}
+
+Dieses Kapitel beschreibt, wie das System geprüft wurde. Die Prüfung erfolgte zunächst \textbf{ohne Hardware} (Kompilieren, Unit-Tests, Simulation) und anschließend \textbf{am realen Aufbau}. Werte aus der Host-Simulation sind Simulationswerte und keine Messwerte; die Messwerte aus dem realen Test sind an den markierten Stellen einzutragen.
+
+\hypertarget{sec:8.1}{%
+\section{Teststrategie}\label{sec:8.1}}
+
+Die Prüfung erfolgt in vier Stufen, die aufeinander aufbauen:
+
+\begingroup\small
+\begin{xltabular}{\textwidth}{l >{\raggedright\arraybackslash\hsize=1.17\hsize}X >{\raggedright\arraybackslash\hsize=0.83\hsize}X}
+\caption{Prüfstufen \label{tab:8.1}}\\
+\toprule
+\textbf{Stufe} & \textbf{Frage} & \textbf{Umgebung} \\
+\midrule
+\endfirsthead
+\multicolumn{3}{l}{\footnotesize\emph{Fortsetzung}}\\
+\toprule
+\textbf{Stufe} & \textbf{Frage} & \textbf{Umgebung} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+1 Statisch & Kompiliert der Code fehler- und warnungsfrei für das Zielsystem? & \texttt{arduino-cli}, Linux, ohne Hardware \\
+2 Logik & Rechnen die Kernfunktionen richtig, auch in Grenzfällen? & Unit-Tests und Host-Simulation auf dem PC \\
+3 Integration & Funktionieren Fühler, Zähler, Netz und Plattform zusammen? & Versuchsaufbau \\
+4 Betrieb & Läuft das System unbeaufsichtigt über Wochen zuverlässig? & Dauertest am Versuchsaufbau \\
+\end{xltabular}
+\endgroup
+
+Die Stufen 1 und 2 belegen, dass der Code kompiliert und seine Logik richtig rechnet. Den Nachweis, dass das Gerät im Feld funktioniert, liefern die Stufen 3 und 4 am realen Aufbau.
+
+\hypertarget{sec:8.2}{%
+\section{Statische Verifikation: Kompilieren}\label{sec:8.2}}
+
+\begingroup\small
+\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash\hsize=1.06\hsize}X >{\raggedright\arraybackslash\hsize=0.94\hsize}X}
+\caption{Ergebnisse der Kompilierprüfung \label{tab:8.2}}\\
+\toprule
+\textbf{Prüfung} & \textbf{Ergebnis} \\
+\midrule
+\endfirsthead
+\multicolumn{2}{l}{\footnotesize\emph{Fortsetzung}}\\
+\toprule
+\textbf{Prüfung} & \textbf{Ergebnis} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Firmware v0.6 für ESP32-P4 (\texttt{arduino-cli}, Core 3.2.0, Compiler-Option \texttt{-Wall}) & 0 Fehler, 0 Warnungen im eigenen Code; Programmgröße 359 417 Byte (27 \% des Flash) \\
+Firmware v0.4/v0.5 mit Ethernet, HTTPS und JSON, Varianten RTU und TCP & ohne Warnungen; 62 \% des Flash \\
+Inbetriebnahme-Sketch SDM230 & ohne Warnungen; 27 \% des Flash \\
+\end{xltabular}
+\endgroup
+
+Der Speicherbedarf zeigt, dass für die Erweiterung um einen eigenen Client (Option B) ausreichend Platz bleibt: Die Versionen mit vollständigem Netzwerk- und TLS-Stapel belegten 62 \% des Flash.
+
+\hypertarget{sec:8.3}{%
+\section{Unit-Tests und Host-Simulation}\label{sec:8.3}}
+
+\textbf{Unit-Tests.} Die öffentlich gemachten Hilfsfunktionen der Firmware wurden auf dem PC mit gezielten Testfällen geprüft:
+
+\begingroup\small
+\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash\hsize=0.56\hsize}X >{\raggedright\arraybackslash\hsize=1.44\hsize}X}
+\caption{Unit-Tests \label{tab:8.3}}\\
+\toprule
+\textbf{Funktion} & \textbf{Geprüfte Fälle} \\
+\midrule
+\endfirsthead
+\multicolumn{2}{l}{\footnotesize\emph{Fortsetzung}}\\
+\toprule
+\textbf{Funktion} & \textbf{Geprüfte Fälle} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+\texttt{ModbusMeters::\allowbreak{}decode(\allowbreak{})} & Float32 in beiden Wortreihenfolgen; Int32 mit negativem Wert; UInt32 mit Werten über 2²⁴ (exakt); Int16; NaN und Unendlich werden verworfen; Skalierung \\
+\texttt{ModbusMeters::\allowbreak{}formatValue(\allowbreak{})} & 7 gültige Stellen bei Float32, exakte Ganzzahlen \\
+\texttt{TemperatureSensors::\allowbreak{}rejectReason(\allowbreak{})} & −127 °C; Werte unter −40 und über 110 °C; 85,0 °C ohne Vorwert (verworfen), nach 84,5 °C (angenommen), nach 40 °C (verworfen) \\
+Ringpuffer (v0.2) & Füllen, Überlauf, peek/commit \\
+\end{xltabular}
+\endgroup
+
+Alle Tests liefen fehlerfrei.
+
+\textbf{Host-Simulation.} Um das Zusammenspiel der Klassen zu prüfen, wurden die echten Klassen \texttt{DaqLogger}, \texttt{TemperatureSensors} und \texttt{ModbusMeters} auf dem PC gegen nachgebildete Hardware übersetzt: einen simulierten 1-Wire-Bus mit mehreren Sensoren, einen simulierten Modbus-Client und, für Version 0.4, einen simulierten HTTP-Client. Möglich ist das, weil keine Klasse globale Konfiguration liest und der Modbus-Client als Referenz übergeben wird (Kapitel~\ref{sec:6.3}). Über drei Zyklen wurden folgende Eigenschaften geprüft:
+
+\begin{itemize}
+\tightlist
+\item
+  Die 85-°C-Regel verhält sich wie spezifiziert.
+\item
+  Ein Sensor mit fehlerhafter ROM-Prüfsumme wird beim Start aussortiert.
+\item
+  Ein nicht antwortender Zähler wird nach dem ersten Timeout im Zyklus übersprungen; statt 15 wurden nur 12 Anfragen gesendet.
+\item
+  Der 10-s-Takt wird eingehalten.
+\item
+  Die Wartezeit für die Wandlung entspricht 12 bit Auflösung.
+\end{itemize}
+
+Die Ausgabe eines simulierten Zyklus zeigt das Format, in dem die Firmware im Seriellen Monitor berichtet:
+
+\begin{lstlisting}
+===== Zyklus 2 | Laufzeit 00:00:10 =====
+[TEMP] T01_VL_Kessel    28FF641E8C160316    62.3750 °C
+[TEMP] -                28FF0A2B3C4D5EA2    48.0625 °C
+[TEMP] -                28FF1122334455F0   verworfen (keine Antwort/CRC, -127.00 °C)
+[MB]   Zähler 1   U                   231.2 V
+[MB]   Zähler 1   I                    7.94 A
+[MB]   Zähler 1   P                  1834.5 W
+[MB]   Zähler 1   f                   50.01 Hz
+[MB]   Zähler 1   E_import         12345.68 kWh
+[MB]   Zähler 1   E_export                0 kWh
+[MB] Zähler 2 P (Reg 0x000C): Fehler E0 – Timeout
+[MB]   Zähler 2 antwortet nicht – übrige Register übersprungen
+[SYS] Temperaturen 2/3 (Fehler gesamt 3)  Zählerwerte 6/8 (Fehler gesamt 4)  | 2500 ms
+\end{lstlisting}
+
+\emph{Listing 8.1: Ausgabe der Host-Simulation (Simulationswerte, keine Messwerte)}
+
+\hypertarget{sec:8.4}{%
+\section{Ende-zu-Ende-Test (Vorarbeit) und Datenbanktest}\label{sec:8.4}}
+
+Mit Version 0.4 wurde der gesamte Weg vom Gerät bis zur Datenbank simuliert: Das von der simulierten Firmware erzeugte JSON wurde an den Test-Empfänger (Kapitel~\ref{sec:7.5}) gesendet, von diesem angenommen und korrekt in den SQLite-Tabellen gespeichert. Das Datenmodell wurde zusätzlich in MariaDB eingespielt; Fremdschlüssel, Duplikatschutz und die Tagesverbrauchsabfrage lieferten die erwarteten Ergebnisse.
+
+Diese Tests beziehen sich auf die frühere, eigene Schnittstelle. Für die Energielogger-Schnittstelle steht der Test-Client \texttt{neues\_\allowbreak{}geraet.\allowbreak{}py} von Pfenning zur Verfügung, mit dem Anmeldung und signierter Upload ohne Hardware gegen das Produktivsystem geprüft werden können.
+
+\begin{quote}
+\offen{ergänzen} Falls durchgeführt: Test mit \texttt{neues\_\allowbreak{}geraet.\allowbreak{}py} oder mit curl gegen den Energielogger (Datum, Ablauf, Antworten des Servers ohne Secret).
+\end{quote}
+
+\hypertarget{sec:8.5}{%
+\section{Inbetriebnahme an der realen Hardware}\label{sec:8.5}}
+
+Die Inbetriebnahme folgt einem Plan, der vom Einfachen zum Komplexen geht, damit sich Fehler eindeutig zuordnen lassen.
+
+\begingroup\small
+\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash\hsize=0.76\hsize}X >{\raggedright\arraybackslash\hsize=1.29\hsize}X >{\raggedright\arraybackslash\hsize=0.94\hsize}X l}
+\caption{Inbetriebnahmeplan \label{tab:8.4}}\\
+\toprule
+\textbf{Schritt} & \textbf{Vorgehen} & \textbf{Erfolgskriterium} & \textbf{Ergebnis} \\
+\midrule
+\endfirsthead
+\multicolumn{4}{l}{\footnotesize\emph{Fortsetzung}}\\
+\toprule
+\textbf{Schritt} & \textbf{Vorgehen} & \textbf{Erfolgskriterium} & \textbf{Ergebnis} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+1 Board & Flashen, Seriellen Monitor öffnen, Chip-Revision und Reset-Grund ablesen & Startmeldung, Revision bekannt & \offen{ergänzen} \\
+2 GPIOs & Belegung gegen Header-Pinout prüfen, ggf. \texttt{config.\allowbreak{}h} anpassen & Pins frei und erreichbar & \offen{ergänzen} \\
+3 1-Wire, ein Fühler & ein Fühler an Bus A & ROM-ID wird gefunden, plausibler Wert & \offen{ergänzen} \\
+4 1-Wire, alle Fühler & alle 12 Fühler an beiden Bussen & 12 ROM-IDs gefunden; \texttt{SENSOR\_\allowbreak{}MAP} befüllt & \offen{ergänzen} \\
+5 Zähler & Inbetriebnahme-Sketch; Baudrate und Adresse am Display prüfen & alle Register lesbar & \offen{ergänzen} \\
+6 Logger & Firmware v0.6 mit Fühlern und Zähler & \texttt{[SYS]}-Zeile 12/12 und 6/6 & \offen{ergänzen} \\
+7 Netz & Ethernet, DHCP, SNTP & IP-Adresse, gültige Uhrzeit & \offen{ergänzen} \\
+8 Plattform & Anmeldung, Einrichtung im Portal, erster Upload & \texttt{200 ok}, Werte im Portal sichtbar & \offen{ergänzen} \\
+9 Konfiguration im Portal & Gerät umbenennen, Sensoren übernehmen bzw. ignorieren, Secret erneuern & Änderungen wirken ohne neues Flashen & \offen{ergänzen} \\
+\end{xltabular}
+\endgroup
+
+\textbf{Vergleich der Temperaturfühler.} Um systematische Abweichungen zwischen den Fühlern zu erkennen, werden alle zwölf Fühler gemeinsam in ein Gefäß mit gut durchmischtem Wasser getaucht (z. B. Raumtemperatur und eine erhöhte Temperatur um 50--60 °C) und gleichzeitig ausgelesen. Ausgewertet werden Mittelwert, größte Abweichung vom Mittelwert und Standardabweichung je Temperaturstufe.
+
+\begingroup\small
+\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash\hsize=1.13\hsize}X >{\raggedright\arraybackslash\hsize=0.75\hsize}X >{\raggedright\arraybackslash\hsize=0.75\hsize}X >{\raggedright\arraybackslash\hsize=1.36\hsize}X}
+\caption{Vergleich der Fühler untereinander \label{tab:8.5}}\\
+\toprule
+\textbf{Temperaturstufe} & \textbf{Mittelwert aller Fühler} & \textbf{größte Abweichung} & \textbf{Standardabweichung} \\
+\midrule
+\endfirsthead
+\multicolumn{4}{l}{\footnotesize\emph{Fortsetzung}}\\
+\toprule
+\textbf{Temperaturstufe} & \textbf{Mittelwert aller Fühler} & \textbf{größte Abweichung} & \textbf{Standardabweichung} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+ca. 20 °C & \offen{Messwert einfügen} & \offen{Messwert einfügen} & \offen{Messwert einfügen} \\
+ca. 55 °C & \offen{Messwert einfügen} & \offen{Messwert einfügen} & \offen{Messwert einfügen} \\
+\end{xltabular}
+\endgroup
+
+Liegen die Abweichungen innerhalb der Herstellerangabe von ±0,5 °C, ist keine Korrektur nötig. Andernfalls kann je Fühler ein Versatz in der Konfiguration hinterlegt werden.
+
+\textbf{Vergleich der Zählerwerte mit dem Display.} Spannung, Strom, Wirkleistung und Zählerstand werden zum selben Zeitpunkt am Display des SDM230 und im Seriellen Monitor abgelesen. Da das Display weniger Stellen zeigt, ist Übereinstimmung im Rahmen der angezeigten Stellen zu erwarten.
+
+\begingroup\small
+\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash\hsize=1.00\hsize}X l l l}
+\caption{Vergleich Zählerdisplay und Modbus-Wert \label{tab:8.6}}\\
+\toprule
+\textbf{Größe} & \textbf{Display} & \textbf{Modbus} & \textbf{Abweichung} \\
+\midrule
+\endfirsthead
+\multicolumn{4}{l}{\footnotesize\emph{Fortsetzung}}\\
+\toprule
+\textbf{Größe} & \textbf{Display} & \textbf{Modbus} & \textbf{Abweichung} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Spannung {[}V{]} & \offen{einfügen} & \offen{einfügen} & \offen{einfügen} \\
+Strom {[}A{]} & \offen{einfügen} & \offen{einfügen} & \offen{einfügen} \\
+Wirkleistung {[}W{]} & \offen{einfügen} & \offen{einfügen} & \offen{einfügen} \\
+Bezug {[}kWh{]} & \offen{einfügen} & \offen{einfügen} & \offen{einfügen} \\
+\end{xltabular}
+\endgroup
+
+\textbf{Fehlerfälle.} Die Fehlerbehandlung wird gezielt ausgelöst:
+
+\begingroup\small
+\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash\hsize=0.72\hsize}X >{\raggedright\arraybackslash\hsize=1.28\hsize}X l}
+\caption{Prüfung der Fehlerbehandlung \label{tab:8.7}}\\
+\toprule
+\textbf{Fall} & \textbf{Erwartetes Verhalten} & \textbf{Beobachtung} \\
+\midrule
+\endfirsthead
+\multicolumn{3}{l}{\footnotesize\emph{Fortsetzung}}\\
+\toprule
+\textbf{Fall} & \textbf{Erwartetes Verhalten} & \textbf{Beobachtung} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Fühler im Betrieb abklemmen & Wert wird als „keine Antwort/CRC`` verworfen, übrige Fühler unbeeinflusst & \offen{ergänzen} \\
+RS485-Leitung trennen & Timeout, übrige Register des Zählers übersprungen, Temperaturen unbeeinflusst, Zyklusdauer + ca. 1 s & \offen{ergänzen} \\
+Netzwerkkabel ziehen (mit Upload) & Werte bleiben in der Warteschlange, nach Wiederverbindung werden sie nachgesendet, keine Lücke im Portal & \offen{ergänzen} \\
+Spannung kurz unterbrechen & Neustart, Reset-Grund „Power-on``, kein 85-°C-Sprung im Verlauf & \offen{ergänzen} \\
+\end{xltabular}
+\endgroup
+
+\hypertarget{sec:8.6}{%
+\section{Dauertest}\label{sec:8.6}}
+
+Der Dauertest prüft die nicht-funktionalen Anforderungen N2 (Dauerbetrieb) und N3 (Fehlertoleranz) und liefert die Daten für die Visualisierung. Er soll mindestens zwei Wochen dauern.
+
+\textbf{Kennzahlen und ihre Quelle.}
+
+\begingroup\small
+\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash\hsize=1.10\hsize}X >{\raggedright\arraybackslash\hsize=1.07\hsize}X >{\raggedright\arraybackslash\hsize=0.83\hsize}X}
+\caption{Kennzahlen des Dauertests \label{tab:8.8}}\\
+\toprule
+\textbf{Kennzahl} & \textbf{Definition} & \textbf{Quelle} \\
+\midrule
+\endfirsthead
+\multicolumn{3}{l}{\footnotesize\emph{Fortsetzung}}\\
+\toprule
+\textbf{Kennzahl} & \textbf{Definition} & \textbf{Quelle} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Verfügbarkeit der Messwerte & angekommene Werte / erwartete Werte je Messstelle & Portal bzw. Datenbank \\
+Verwerfungsquote & verworfene Werte / gelesene Werte je Fühler & \texttt{[SYS]}-Zeile bzw. Fehlerzähler \\
+Zykluszeit & Dauer eines Messzyklus (Mittel, Maximum) & \texttt{[SYS]}-Zeile \\
+Upload-Erfolg & \texttt{uploads\_\allowbreak{}ok}, \texttt{uploads\_\allowbreak{}failed}, \texttt{uploads\_\allowbreak{}rejected} & Diagnose im Portal \\
+Datenverlust & \texttt{dropped} (Überlauf der Warteschlange) & Diagnose im Portal \\
+Neustarts & Anzahl und Grund & Diagnose (\texttt{reset\_\allowbreak{}reason}, \texttt{uptime\_\allowbreak{}s}) \\
+Speicher & \texttt{free\_\allowbreak{}heap}, \texttt{min\_\allowbreak{}free\_\allowbreak{}heap} über die Zeit & Diagnose \\
+\end{xltabular}
+\endgroup
+
+\textbf{Ergebnisse.}
+
+\begingroup\small
+\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash\hsize=1.00\hsize}X l}
+\caption{Ergebnisse des Dauertests \label{tab:8.9}}\\
+\toprule
+\textbf{Kennzahl} & \textbf{Ergebnis} \\
+\midrule
+\endfirsthead
+\multicolumn{2}{l}{\footnotesize\emph{Fortsetzung}}\\
+\toprule
+\textbf{Kennzahl} & \textbf{Ergebnis} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Zeitraum & \offen{von – bis einfügen} \\
+Verfügbarkeit Temperaturen & \offen{Messwert einfügen} \\
+Verfügbarkeit Zählerwerte & \offen{Messwert einfügen} \\
+Verwerfungsquote je Fühler (max.) & \offen{Messwert einfügen} \\
+Zykluszeit (Mittel / Max.) & \offen{Messwert einfügen} \\
+Uploads ok / fehlgeschlagen / abgelehnt & \offen{Messwert einfügen} \\
+\texttt{dropped} & \offen{Messwert einfügen} \\
+Neustarts (Anzahl, Grund) & \offen{Messwert einfügen} \\
+\texttt{min\_\allowbreak{}free\_\allowbreak{}heap} & \offen{Messwert einfügen} \\
+\end{xltabular}
+\endgroup
+
+\begin{figure}[htbp]
+\centering
+\platzhalter{Zeitraum; Screenshot einfügen}
+\caption[Temperaturverläufe aus dem Portal über]{Temperaturverläufe aus dem Portal über.}
+\label{fig:12}
+\end{figure}
+
+\offen{ergänzen} Beschreibung auffälliger Ereignisse im Verlauf (z. B. Netzausfälle, Neustarts, Ausreißer) und ihre Ursachen.
+
+\hypertarget{sec:8.7}{%
+\section{Bewertung}\label{sec:8.7}}
+
+Die folgende Tabelle bewertet die Anforderungen aus Kapitel~\ref{sec:4}. Für die Stufen 1 und 2 liegen Ergebnisse vor; für die übrigen ist die Bewertung nach Inbetriebnahme und Dauertest einzutragen.
+
+\begingroup\small
+\begin{xltabular}{\textwidth}{l >{\raggedright\arraybackslash\hsize=1.24\hsize}X >{\raggedright\arraybackslash\hsize=0.88\hsize}X >{\raggedright\arraybackslash\hsize=0.88\hsize}X}
+\caption{Bewertung der Anforderungen \label{tab:8.10}}\\
+\toprule
+\textbf{Nr.} & \textbf{Anforderung} & \textbf{Nachweis} & \textbf{Bewertung} \\
+\midrule
+\endfirsthead
+\multicolumn{4}{l}{\footnotesize\emph{Fortsetzung}}\\
+\toprule
+\textbf{Nr.} & \textbf{Anforderung} & \textbf{Nachweis} & \textbf{Bewertung} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+F1 & ≥ 12 Temperaturen & Simulation; Inbetriebnahme Schritt 4 & \offen{ergänzen} \\
+F2 & eindeutige Zuordnung & ROM-ID-basiert, \texttt{SENSOR\_\allowbreak{}MAP}, Schlüssel \texttt{temp\_\allowbreak{}n} + \texttt{address} & konzeptionell erfüllt \\
+F3 & Zählerwerte & Simulation; Inbetriebnahme Schritt 5/6 & \offen{ergänzen} \\
+F4 & weitere Zähler ohne Programmänderung & Registertabelle in \texttt{config.\allowbreak{}h} & erfüllt (Konfiguration) \\
+F5 & Plausibilitätsprüfung & Unit-Tests, Simulation & erfüllt (Unit-Tests, Simulation und realer Aufbau) \\
+F6 & Zeitstempel UTC per SNTP & \offen{ergänzen} & \offen{ergänzen} \\
+F7--F9 & Anmeldung, signierter Upload, Pufferung & \offen{ergänzen} & \offen{ergänzen} \\
+F10 & Sensorbeschreibung & Tabelle~\ref{tab:7.5} & \offen{nach Abstimmung} \\
+F11 & Diagnose & \offen{ergänzen} & \offen{ergänzen} \\
+F12 & Visualisierung & \offen{ergänzen} & \offen{ergänzen} \\
+F13 & Konfiguration im Portal & Inbetriebnahme Schritt 9 & \offen{ergänzen} \\
+N2 & Dauerbetrieb & Watchdog umgesetzt; Dauertest & \offen{ergänzen} \\
+N3 & Fehlertoleranz & Simulation (12 statt 15 Anfragen); Fehlerfälle 8.5 & in Simulation und am realen Aufbau geprüft \offen{Ergebnis einfügen} \\
+N6 & Wartbarkeit & Schnittstelle, Dependency Injection, zentrale Konfiguration & erfüllt \\
+N7 & Testbarkeit & Host-Simulation & erfüllt \\
+N9 & Messgenauigkeit & Datenblatt; Fühlervergleich 8.5 & \offen{ergänzen} \\
+\end{xltabular}
+\endgroup

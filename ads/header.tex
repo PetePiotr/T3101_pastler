@@ -79,6 +79,41 @@
 \usepackage{tabularx}
 \usepackage{afterpage}
 
+%%%%%%% Ergänzungen für die Studienarbeit %%%%%%%
+\usepackage{microtype}     % bessere Zeilenumbrüche
+\setlength{\emergencystretch}{1.5em}
+\usepackage{booktabs}      % \toprule, \midrule, \bottomrule
+\usepackage{array}
+\usepackage{xltabular}     % tabularx-Tabellen mit Seitenumbruch
+
+% von pandoc erzeugte Listen
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+
+% Markierung offener Punkte: \offen{Messwert einfügen}
+% Zum Finden aller Stellen im Editor nach "\offen{" suchen.
+\newcommand{\offen}[1]{\textcolor{red}{\textbf{[#1]}}}
+
+% Platzhalter für noch fehlende Abbildungen
+\newcommand{\platzhalter}[1]{%
+  \fbox{\parbox[c][4cm][c]{0.8\textwidth}{\centering\offen{#1}}}}
+
+% Unicode-Zeichen aus dem Markdown-Text, die pdfLaTeX nicht kennt
+\DeclareUnicodeCharacter{2212}{\ensuremath{-}}
+\DeclareUnicodeCharacter{2192}{\ensuremath{\rightarrow}}
+\DeclareUnicodeCharacter{2190}{\ensuremath{\leftarrow}}
+\DeclareUnicodeCharacter{2194}{\ensuremath{\leftrightarrow}}
+\DeclareUnicodeCharacter{2248}{\ensuremath{\approx}}
+\DeclareUnicodeCharacter{2265}{\ensuremath{\geq}}
+\DeclareUnicodeCharacter{2264}{\ensuremath{\leq}}
+\DeclareUnicodeCharacter{03A9}{\ensuremath{\Omega}}
+\DeclareUnicodeCharacter{03BB}{\ensuremath{\lambda}}
+\DeclareUnicodeCharacter{2295}{\ensuremath{\oplus}}
+\DeclareUnicodeCharacter{2016}{\ensuremath{\Vert}}
+\DeclareUnicodeCharacter{221A}{\ensuremath{\surd}}
+\DeclareUnicodeCharacter{2074}{\textsuperscript{4}}
+\DeclareUnicodeCharacter{2075}{\textsuperscript{5}}
+\DeclareUnicodeCharacter{2078}{\textsuperscript{8}}
+
 % Appendix
 \usepackage[toc, page, title, titletoc, header]{appendix}
 \renewcommand{\appendixname}{\appendixPhrase}

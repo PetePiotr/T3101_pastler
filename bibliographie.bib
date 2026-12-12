@@ -1,31 +1,196 @@
-@book{baumgartner:2002,
-	title = {E-Learning Praxishandbuch : Auswahl von Lernplattformen; Marktübersicht, Funktionen, Fachbegriffe},
-	author = {Baumgartner, Peter and Häfele, Hartmut and Maier-Häfele, Kornelia},
-	address = {Innsbruck},
-	publisher = {StudienVerl.},
-	year = {2002},
-	isbn = {3-7065-1771-X}
+% Quellen der Studienarbeit (aus Kapitel 10 der Markdown-Fassung übernommen)
+% TODO vor der Abgabe: bei allen @online-Einträgen urldate = {JJJJ-MM-TT} ergänzen.
+
+@misc{Aufgabe,
+	author = {Stiehler, Ralph},
+	title = {Aufgabenstellung Studienarbeit „Netzwerkfähiges Datenerfassungssystem (DAQ)“},
+	howpublished = {Duale Hochschule Baden-Württemberg},
+	year = {2026}
 }
 
-@TechReport{dreyfus:1980,
-	author = {Stuard E. Dreyfus and Hubert L. Dreyfus},
-	title = {A Five-Stage Model Of The Mental Activities Involved In Directed Skill Acquisition},
-	institution = {University of California, Berkley},
-	year = {1980},
-	url = {http://www.dtic.mil/cgi-bin/GetTRDoc?AD=ADA084551&Location=U2&doc=GetTRDoc.pdf},
+@misc{PfenningREADME,
+	author = {Pfenning, Martin},
+	title = {Energielogger: Testen gegen Prod (für Herrn Pastler)},
+	note = {README mit Anhang A „Schnittstelle Geräte → Energielogger (Version 1)“ und Anhang B „Test-Client“, Stand 04.11.2026},
+	year = {2026}
 }
 
-@Online{fsf:2007,
-	author = {{Free Software Foundation}},
-	title = {{GNU AFFERO GENERAL PUBLIC LICENSE}},
-	url = {http://www.gnu.org/licenses/agpl-3.0.de.html},
-	year = {2007}
+@software{PfenningPackage,
+	author = {Pfenning, Martin},
+	title = {ESPHome-Package energielogger},
+	note = {Dateien energielogger.yaml, energielogger.h, Beispielkonfiguration sensor-gateway.yaml und Test-Client neues\_geraet.py},
+	year = {2026}
 }
 
-@Unpublished{mustermann:2012,
-	author = {Max Mustermann},
-	title = {tolles Musterthema},
-	year = {2012},
-	address = {Musterstadt},
-	note = {Studienarbeit}
+@software{gaslogger,
+	title = {gas\_logger},
+	note = {Open-Source-Projekt, der Aufgabenstellung beigefügt. [Autor/URL ergänzen]}
+}
+
+@manual{DS18B20,
+	organization = {{Maxim Integrated (Analog Devices)}},
+	title = {DS18B20 Programmable Resolution 1-Wire Digital Thermometer},
+	note = {Datenblatt}
+}
+
+@manual{SDM230,
+	organization = {{Eastron Electronic}},
+	title = {SDM230 Series},
+	note = {Datenblatt/Bedienungsanleitung (Papierfassung)}
+}
+
+@online{UbidotsSDM230,
+	organization = {{Ubidots Help Center}},
+	title = {Connect Eastron SDM230 to Ubidots over Modbus RTU},
+	url = {https://help.ubidots.com/en/articles/9860091-connect-eastron-sdm230-to-ubidots-over-modbus-rtu}
+}
+
+@manual{ModbusAP,
+	organization = {{Modbus Organization}},
+	title = {Modbus Application Protocol Specification V1.1b3},
+	year = {2012}
+}
+
+@manual{ModbusSerial,
+	organization = {{Modbus Organization}},
+	title = {Modbus over Serial Line Specification and Implementation Guide V1.02},
+	year = {2006}
+}
+
+@manual{TIA485,
+	title = {TIA/EIA-485-A: Electrical Characteristics of Generators and Receivers for Use in Balanced Digital Multipoint Systems},
+	organization = {{Telecommunications Industry Association}}
+}
+
+@manual{IEC62053-21,
+	title = {IEC 62053-21: Electricity metering equipment -- Particular requirements -- Static meters for AC active energy (classes 0,5, 1 and 2)},
+	organization = {{International Electrotechnical Commission}}
+}
+
+@techreport{RFC2104,
+	author = {Krawczyk, Hugo and Bellare, Mihir and Canetti, Ran},
+	title = {HMAC: Keyed-Hashing for Message Authentication},
+	type = {RFC},
+	number = {2104},
+	institution = {IETF},
+	year = {1997}
+}
+
+@techreport{RFC5905,
+	author = {Mills, David and others},
+	title = {Network Time Protocol Version 4: Protocol and Algorithms Specification},
+	type = {RFC},
+	number = {5905},
+	institution = {IETF},
+	year = {2010},
+	note = {SNTP: RFC 4330}
+}
+
+@techreport{RFC6598,
+	author = {Weil, Jason and others},
+	title = {IANA-Reserved IPv4 Prefix for Shared Address Space},
+	type = {RFC},
+	number = {6598},
+	institution = {IETF},
+	year = {2012}
+}
+
+@online{WaveshareP4,
+	organization = {{Waveshare}},
+	title = {ESP32-P4-WIFI6-POE-ETH},
+	note = {Waveshare Wiki},
+	url = {https://www.waveshare.com/wiki/ESP32-P4-WIFI6-POE-ETH}
+}
+
+@online{WaveshareRS485,
+	organization = {{Waveshare}},
+	title = {TTL TO RS485 (C)},
+	note = {Waveshare Wiki},
+	url = {https://www.waveshare.com/wiki/TTL_TO_RS485_(C)}
+}
+
+@online{BerryBase,
+	organization = {{BerryBase}},
+	title = {Produktseiten ESP32-P4-WIFI6-POE-ETH und TTL-zu-RS485-Konverter (C)},
+	note = {[URL ergänzen]}
+}
+
+@online{ESPHomeDevices,
+	organization = {{ESPHome Devices}},
+	title = {Waveshare ESP32 P4 ETH},
+	url = {https://devices.esphome.io/devices/Waveshare-ESP32-P4-ETH/}
+}
+
+@online{ESPHome2025.6,
+	organization = {{ESPHome}},
+	title = {ESPHome 2025.6.0: ESP-IDF 5.3.2, OpenThread, and new ESP32 variants},
+	date = {2025-06-18},
+	url = {https://esphome.io/blog/2025/06/18/esphome-2025-6/}
+}
+
+@online{ESPHomeSDM,
+	organization = {{ESPHome}},
+	title = {Eastron SDM Energy Monitor (sdm\_meter)},
+	url = {https://esphome.io/components/sensor/sdm_meter.html}
+}
+
+@online{HACommunity,
+	organization = {{Home Assistant Community}},
+	title = {Waveshare ESP32-P4-WIFI6-POE-ETH},
+	url = {https://community.home-assistant.io/t/waveshare-esp32-p4-wifi6-poe-eth/985217}
+}
+
+@software{ArduinoESP32,
+	author = {{Espressif Systems}},
+	title = {Arduino-ESP32-Core},
+	version = {3.2.0},
+	url = {https://github.com/espressif/arduino-esp32}
+}
+
+@online{ESPIDF,
+	organization = {{Espressif Systems}},
+	title = {ESP-IDF Programming Guide (Task Watchdog, NVS, SNTP)},
+	url = {https://docs.espressif.com}
+}
+
+@software{pioarduino,
+	author = {{pioarduino}},
+	title = {platform-espressif32},
+	url = {https://github.com/pioarduino/platform-espressif32}
+}
+
+@software{OneWireNg,
+	author = {Stolarz, Piotr},
+	title = {OneWireNg},
+	url = {https://github.com/pstolarz/OneWireNg}
+}
+
+@software{DallasTemperature,
+	author = {Burton, Miles and others},
+	title = {Arduino-Temperature-Control-Library},
+	url = {https://github.com/milesburton/Arduino-Temperature-Control-Library}
+}
+
+@software{eModbus,
+	author = {Melis, Bert and Harwerth, Michael},
+	title = {eModbus},
+	url = {https://github.com/eModbus/eModbus}
+}
+
+@software{AsyncTCP,
+	author = {{ESP32Async}},
+	title = {AsyncTCP},
+	url = {https://github.com/ESP32Async/AsyncTCP}
+}
+
+@software{ArduinoJson,
+	author = {Blanchon, Benoît},
+	title = {ArduinoJson},
+	url = {https://github.com/bblanchon/ArduinoJson}
+}
+
+@software{OneWire,
+	author = {Stoffregen, Paul},
+	title = {OneWire},
+	url = {https://github.com/PaulStoffregen/OneWire}
 }

@@ -1,0 +1,17 @@
+{
+  // LaTeX Workshop: latexmk liest .latexmkrc (dort out_dir/aux_dir = output)
+  "latex-workshop.latex.outDir": "%DIR%/output",
+  "latex-workshop.latex.recipe.default": "latexmk (latexmkrc)",
+  "latex-workshop.latex.recipes": [
+    { "name": "latexmk (latexmkrc)", "tools": ["latexmk_rc"] }
+  ],
+  "latex-workshop.latex.tools": [
+    {
+      "name": "latexmk_rc",
+      "command": "latexmk",
+      "args": ["%DOC%"],
+      "env": {}
+    }
+  ],
+  "latex-workshop.latex.clean.subfolder.enabled": true
+}

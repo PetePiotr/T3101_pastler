@@ -1,16 +1,48 @@
 %!TEX root = ../main.tex
 
 %
-% To create glossary run the following command: 
-% makeglossaries main.acn && makeglossaries main.glo
+% Glossar und Abkürzungen
+% Aufruf im Text mit \gls{...} bzw. \acrshort{...}/\acrlong{...}.
+% Alle hier definierten Abkürzungen erscheinen im Abkürzungsverzeichnis
+% (\glsaddall in main.tex), auch wenn sie im Text noch nicht mit \gls stehen.
 %
 
-%
-% Glossareintraege --> referenz, name, beschreibung
-% Aufruf mit \gls{...}
+% ---------------- Glossar ----------------
+\newglossaryentry{claimtoken}{name={Claim-Token},description={Zufallswert, mit dem ein Gerät bei der Anmeldung beweist, dass es dasselbe Gerät ist, das sich zuvor gemeldet hat}}
+\newglossaryentry{gateway}{name={Gateway (Energielogger)},description={Im Portal die Bezeichnung für ein Messgerät, das Werte einliefert}}
+\newglossaryentry{nonce}{name={Nonce},description={Einmal verwendeter Zufallswert zum Schutz gegen das Wiedereinspielen von Nachrichten}}
+\newglossaryentry{scratchpad}{name={Scratchpad},description={Arbeitsspeicher des DS18B20 mit Temperaturwert, Konfiguration und CRC}}
+\newglossaryentry{secret}{name={Secret},description={Gemeinsames Geheimnis von Gerät und Server, mit dem Uploads signiert werden}}
+\newglossaryentry{spreizung}{name={Spreizung},description={Temperaturdifferenz zwischen Vor- und Rücklauf eines Heizkreises}}
+\newglossaryentry{zaehlerstand}{name={Zählerstand},description={Monoton steigender Gesamtwert eines Energie- oder Volumenzählers}}
 
-\newglossaryentry{Glossareintrag}{name={Glossareintrag},plural={Glossareinträge},description={Ein Glossar beschreibt verschiedenste Dinge in kurzen Worten}}
-
-% Abkürzungen
-
-\newacronym{AGPL}{AGPL}{Affero GNU General Public License}
+% ---------------- Abkürzungen ----------------
+\newacronym{API}{API}{Application Programming Interface}
+\newacronym{CA}{CA}{Certificate Authority (Zertifizierungsstelle)}
+\newacronym{CGNAT}{CGNAT}{Carrier-Grade Network Address Translation}
+\newacronym{CRC}{CRC}{Cyclic Redundancy Check (Prüfsumme)}
+\newacronym{DAQ}{DAQ}{Data Acquisition (Datenerfassung)}
+\newacronym{DHCP}{DHCP}{Dynamic Host Configuration Protocol}
+\newacronym{DQ}{DQ}{Datenleitung des 1-Wire-Busses}
+\newacronym{FC}{FC}{Function Code (Modbus-Funktionscode)}
+\newacronym{GPIO}{GPIO}{General Purpose Input/Output}
+\newacronym{HMAC}{HMAC}{Hash-based Message Authentication Code}
+\newacronym{HTTPS}{HTTPS}{Hypertext Transfer Protocol Secure}
+\newacronym{IEEE754}{IEEE 754}{Norm für Gleitkommazahlen}
+\newacronym{JSON}{JSON}{JavaScript Object Notation}
+\newacronym{LTE}{LTE}{Long Term Evolution (Mobilfunkstandard)}
+\newacronym{MBAP}{MBAP}{Modbus Application Protocol (Header bei Modbus TCP)}
+\newacronym{NAT}{NAT}{Network Address Translation}
+\newacronym{NTP}{NTP/SNTP}{(Simple) Network Time Protocol}
+\newacronym{NVS}{NVS}{Non-Volatile Storage (nichtflüchtiger Speicher im ESP32)}
+\newacronym{PHY}{PHY}{Physical Layer (Baustein der Bitübertragungsschicht)}
+\newacronym{PoE}{PoE}{Power over Ethernet}
+\newacronym{PSRAM}{PSRAM}{Pseudo-Static RAM (externer Arbeitsspeicher)}
+\newacronym{RMII}{RMII}{Reduced Media Independent Interface}
+\newacronym{ROMID}{ROM-ID}{64-bit-Adresse eines 1-Wire-Bausteins}
+\newacronym{RTU}{RTU}{Remote Terminal Unit (binäre serielle Modbus-Variante)}
+\newacronym{SoC}{SoC}{System on a Chip}
+\newacronym{TCP}{TCP}{Transmission Control Protocol}
+\newacronym{TLS}{TLS}{Transport Layer Security}
+\newacronym{UART}{UART}{Universal Asynchronous Receiver/Transmitter}
+\newacronym{UTC}{UTC}{Coordinated Universal Time}

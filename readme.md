@@ -4,9 +4,9 @@ LaTeX-Fassung der Studienarbeit auf Basis der DHBW-Mosbach-Vorlage (Beschreibung
 
 ## Kompilieren
 
-* **Lokal (MiKTeX + VS Code/LaTeX Workshop):** `main.tex` öffnen und mit dem Rezept *latexmk* bauen. Die Datei `.latexmkrc` sorgt dafür, dass pdflatex, biber (Literaturverzeichnis) und makeindex (Abkürzungsverzeichnis, Glossar) automatisch in der richtigen Reihenfolge laufen. Kommandozeile: `latexmk main.tex`, aufräumen mit `latexmk -c`.
+* **Lokal (MiKTeX + VS Code/LaTeX Workshop):** `main.tex` öffnen und mit dem Rezept *latexmk* bauen. Die Datei `.latexmkrc` sorgt dafür, dass pdflatex, biber (Literaturverzeichnis) und makeindex (Abkürzungsverzeichnis, Glossar) automatisch in der richtigen Reihenfolge laufen. Kommandozeile: `latexmk main.tex`, aufräumen mit `latexmk -c`. Das PDF und alle Hilfsdateien landen im Ordner `output/` (`output/main.pdf`); der Ordner ist in `.gitignore` ausgeschlossen. `.vscode/settings.json` stellt LaTeX Workshop passend ein.
 * MiKTeX lädt fehlende Pakete beim ersten Lauf nach (u. a. `xltabular`, `booktabs`, `microtype`, `biblatex-ieee`). latexmk braucht unter Windows ein installiertes Perl (z. B. Strawberry Perl).
-* **GitHub:** Bei jedem Push baut die Action `.github/workflows/build-pdf.yml` das PDF. Es liegt im jeweiligen Lauf unter *Actions → Artifacts → Studienarbeit-PDF*.
+* **GitHub:** Bei jedem Push baut die Action `.github/workflows/build-pdf.yml` das PDF. Es (`output/main.pdf`) liegt im jeweiligen Lauf unter *Actions → Artifacts → Studienarbeit-PDF*.
 
 ## Aufbau
 

@@ -1,5 +1,9 @@
 # latexmk-Konfiguration (wird von VS Code/LaTeX Workshop und der GitHub Action genutzt)
 $pdf_mode = 1;            # pdflatex
+
+# Alle Ausgaben (PDF und Hilfsdateien) landen im Ordner output/
+$out_dir = 'output';
+$aux_dir = 'output';
 $bibtex_use = 2;          # biber ausführen, .bbl beim Aufräumen löschen
 $pdflatex = 'pdflatex -interaction=nonstopmode -file-line-error -synctex=1 %O %S';
 

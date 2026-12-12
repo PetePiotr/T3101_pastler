@@ -261,3 +261,6 @@ main.atoc
 *.ist
 *.atoc
 *.lol
+
+## Build-Ausgaben (latexmk, siehe .latexmkrc)
+output/

@@ -14,8 +14,9 @@ jobs:
         uses: xu-cheng/latex-action@v3
         with:
           root_file: main.tex
+          # Ausgabeordner kommt aus .latexmkrc (output/)
       - name: PDF als Artefakt hochladen
         uses: actions/upload-artifact@v4
         with:
           name: Studienarbeit-PDF
-          path: main.pdf
+          path: output/main.pdf

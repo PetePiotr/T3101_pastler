@@ -250,3 +250,14 @@ $RECYCLE.BIN/
 # Windows shortcuts
 *.lnk
 main.atoc
+
+## Studienarbeit: glossaries/appendix aux files
+*.acn
+*.acr
+*.alg
+*.glo
+*.gls
+*.glg
+*.ist
+*.atoc
+*.lol

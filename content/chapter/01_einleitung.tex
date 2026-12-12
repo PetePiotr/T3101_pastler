@@ -1,0 +1,71 @@
+%!TEX root = ../../main.tex
+% Automatisch aus studienarbeit/01_Einleitung.md erzeugt, danach frei editierbar.
+
+\hypertarget{sec:1}{%
+\chapter{Einleitung}\label{sec:1}}
+
+\hypertarget{sec:1.1}{%
+\section{Motivation}\label{sec:1.1}}
+
+Heizungsanlagen und elektrische Verbraucher gehören in Wohngebäuden zu den größten Posten im Energieverbrauch. Wie effizient eine Heizung tatsächlich arbeitet, lässt sich jedoch nur beurteilen, wenn ihr Betriebsverhalten über einen längeren Zeitraum beobachtet wird. Aussagekräftig sind dabei vor allem Temperaturen an charakteristischen Stellen der Anlage: Vorlauf- und Rücklauftemperatur des Kessels und der einzelnen Heizkreise, Speichertemperaturen, Warmwasser und gegebenenfalls Außentemperatur. Aus der Differenz zwischen Vor- und Rücklauf, der sogenannten Spreizung, lassen sich etwa Rückschlüsse auf den hydraulischen Abgleich, auf zu hohe Pumpenleistungen oder auf ein ungünstiges Taktverhalten des Wärmeerzeugers ziehen. Wird zusätzlich der elektrische Energieverbrauch der Anlage erfasst, etwa einer Wärmepumpe, der Umwälzpumpen oder eines zugeordneten Stromkreises, entsteht ein vollständiges Bild des Anlagenbetriebs, das dem Betreiber bzw. Vermieter als Grundlage für Optimierung und Abrechnung dient.
+
+Dabei ist zwischen zwei Nutzungsarten zu unterscheiden. Die kontinuierliche, automatische Erfassung betrifft die zentrale Technik des Gebäudes, also Heizungsanlage und Allgemeinstrom im Technikraum. Mieter hingegen übermitteln ihre Stromverbrauchsdaten lediglich online, beispielsweise als Zählerstand zu einem Stichtag; eine fortlaufende Übertragung von Messwerten aus den einzelnen Wohnungen ist weder vorgesehen noch erforderlich. Das in dieser Arbeit entwickelte Messgerät ist daher ausschließlich der Gebäudetechnik zugeordnet.
+
+Handelsübliche Heizungsregler zeigen solche Werte meist nur als Momentaufnahme im Display an. Eine dauerhafte, zentral abrufbare Aufzeichnung fehlt in vielen Bestandsanlagen. Genau hier setzen kostengünstige Datenerfassungssysteme (englisch \emph{Data Acquisition}, kurz DAQ) auf Mikrocontrollerbasis an: Ein kleines, netzwerkfähiges Gerät liest digitale Temperaturfühler und elektronische Energiezähler aus und überträgt die Messwerte an einen Server, der sie speichert und auswertbar macht.
+
+In der Praxis stellt sich dabei ein Problem, das auf den ersten Blick nebensächlich wirkt, aber die gesamte Architektur bestimmt: Viele Heizungskeller verfügen nicht über einen festen Internetanschluss mit eigener öffentlicher IP-Adresse. Häufig wird ein LTE-Router eingesetzt, der sich eine öffentliche Adresse mit zahlreichen anderen Kunden teilt. Ein Server kann ein solches Gerät nicht von außen ansprechen. Das Messgerät muss deshalb selbst aktiv werden und seine Daten von sich aus an einen öffentlich erreichbaren Server schicken. Dieses sogenannte Push-Prinzip ist bereits im Open-Source-Projekt \emph{gas\_logger} umgesetzt, das der Aufgabenstellung als Ausgangspunkt beigefügt war, und wird in dieser Arbeit aufgegriffen.
+
+\hypertarget{sec:1.2}{%
+\section{Zielsetzung}\label{sec:1.2}}
+
+Ziel der Studienarbeit ist ein funktionsfähiger Prototyp eines netzwerkfähigen Datenerfassungssystems, das
+
+\begin{itemize}
+\tightlist
+\item
+  mindestens zwölf digitale Temperaturfühler vom Typ DS18B20 an einer Heizungsanlage zyklisch ausliest,
+\item
+  die Verbrauchs- und Momentanwerte von Modbus-Stromzählern erfasst, im vorliegenden Aufbau eines einphasigen Zählers vom Typ Eastron SDM230-Modbus,
+\item
+  die Messwerte auf Plausibilität prüft, mit einem gültigen Zeitstempel versieht und gesichert über das Internet an einen Server überträgt,
+\item
+  dort dauerhaft speichern lässt und
+\item
+  die Verläufe der Temperaturen und des Stromverbrauchs in einem Webportal darstellt.
+\end{itemize}
+
+Als Hardware kommt ein Mikrocontroller-Board vom Typ Waveshare ESP32-P4-WIFI6-POE-ETH zum Einsatz. Es bietet einen kabelgebundenen Ethernet-Anschluss mit Power over Ethernet (PoE) und eignet sich damit für den Einbau in einem Technikraum, in dem WLAN häufig schlecht verfügbar ist.
+
+Im Verlauf der Arbeit hat sich der Rahmen verändert: Auf Wunsch des Betreuers nutzen drei parallel laufende Studienarbeiten eine gemeinsame Serverplattform, den „Energielogger``, die ein Kommilitone entwickelt. Datenannahme und Speicherung sind damit nicht mehr Teil dieser Arbeit. Der Schwerpunkt liegt stattdessen auf dem Messgerät (Hardware, Messtechnik, Firmware, Anbindung an die Plattform) und auf der Darstellung der erfassten Temperatur- und Stromverläufe im Portal. Kapitel~\ref{sec:2} beschreibt diese Veränderung und die Abgrenzung der Beiträge im Einzelnen.
+
+\hypertarget{sec:1.3}{%
+\section{Vorgehen und Aufbau der Arbeit}\label{sec:1.3}}
+
+Die Arbeit folgt dem üblichen Ablauf eines technischen Entwicklungsprojekts: von der Aufgabe über die Grundlagen, die Anforderungen und das Konzept zur Umsetzung in Hardware und Software und schließlich zur Prüfung.
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Kapitel~\ref{sec:2}} gibt die Aufgabenstellung wieder, stellt das Ausgangssystem gas\_logger vor und beschreibt, wie sich der Rahmen durch die gemeinsame Plattform verändert hat. Es grenzt die eigenen Beiträge von den Beiträgen anderer ab.
+\item
+  \textbf{Kapitel~\ref{sec:3}} erläutert die technischen Grundlagen: den 1-Wire-Bus und den Sensor DS18B20, die physikalische Schnittstelle RS485, das Protokoll Modbus in den Varianten RTU und TCP, das Messprinzip elektronischer Energiezähler sowie die Verfahren für eine sichere Übertragung über das Internet (TLS, HMAC, Nonce, SNTP).
+\item
+  \textbf{Kapitel~\ref{sec:4}} leitet aus der Aufgabenstellung funktionale und nicht-funktionale Anforderungen ab, stellt die Systemarchitektur vor und bewertet die wesentlichen Varianten: Zähleranbindung direkt über RS485 oder über ein Modbus-LAN-Gateway sowie Firmware auf Basis eines fertigen ESPHome-Package oder als eigene Arduino-Firmware.
+\item
+  \textbf{Kapitel~\ref{sec:5}} beschreibt die eingesetzte Hardware, ihre technischen Daten und die Verdrahtung einschließlich Pinbelegung und Schaltplan.
+\item
+  \textbf{Kapitel~\ref{sec:6}} stellt die selbst entwickelte Firmware vor: Werkzeugkette, Entwicklungsverlauf über sechs Versionen, objektorientierte Architektur, Messzyklus, Plausibilitätsprüfung, Dekodierung der Zählerregister und Fehlerbehandlung.
+\item
+  \textbf{Kapitel~\ref{sec:7}} beschreibt die Anbindung an die Plattform Energielogger, die Sensorbeschreibung des Geräts, die eigene Vorarbeit zum Datenmodell und das Konzept für die Visualisierung.
+\item
+  \textbf{Kapitel~\ref{sec:8}} dokumentiert die Verifikation in zwei Schritten: zunächst ohne Hardware (Kompilieren, Unit-Tests, Host-Simulation), anschließend den Test am realen Aufbau mit Inbetriebnahme und Dauertest.
+\item
+  \textbf{Kapitel~\ref{sec:9}} fasst die Ergebnisse zusammen, benennt Grenzen und gibt einen Ausblick auf mögliche Erweiterungen.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth,height=0.75\textheight,keepaspectratio]{plakat/07_datenfluss_haus_cloud}
+\caption[Datenfluss vom Heizungskeller in die Cloud]{Datenfluss vom Heizungskeller in die Cloud: Messen, Prüfen und Puffern, sicher Senden, Speichern, Anzeigen.}
+\label{fig:1}
+\end{figure}

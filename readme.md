@@ -1,3 +1,34 @@
+# Studienarbeit: Netzwerkfähiges Datenerfassungssystem (DAQ) mit ESP32-P4
+
+LaTeX-Fassung der Studienarbeit auf Basis der DHBW-Mosbach-Vorlage (Beschreibung der Vorlage weiter unten).
+
+## Kompilieren
+
+* **Lokal (MiKTeX + VS Code/LaTeX Workshop):** `main.tex` öffnen und mit dem Rezept *latexmk* bauen. Die Datei `.latexmkrc` sorgt dafür, dass pdflatex, biber (Literaturverzeichnis) und makeindex (Abkürzungsverzeichnis, Glossar) automatisch in der richtigen Reihenfolge laufen. Kommandozeile: `latexmk main.tex`, aufräumen mit `latexmk -c`.
+* MiKTeX lädt fehlende Pakete beim ersten Lauf nach (u. a. `xltabular`, `booktabs`, `microtype`, `biblatex-ieee`). latexmk braucht unter Windows ein installiertes Perl (z. B. Strawberry Perl).
+* **GitHub:** Bei jedem Push baut die Action `.github/workflows/build-pdf.yml` das PDF. Es liegt im jeweiligen Lauf unter *Actions → Artifacts → Studienarbeit-PDF*.
+
+## Aufbau
+
+| Datei/Ordner | Inhalt |
+|---|---|
+| `settings/document.tex` | Titel, Autor, Matrikelnummer, Kurs, Betreuer usw. (Platzhalter in eckigen Klammern ausfüllen) |
+| `content/chapter/01_…09_*.tex` | Kapitel 1–9 |
+| `content/abstract.tex` | Zusammenfassung/Abstract (Entwurf) |
+| `content/glossary.tex` | Abkürzungen (`\newacronym`) und Glossar |
+| `content/appendix.tex` | Anhang A–G |
+| `bibliographie.bib` | Quellen (BibLaTeX, Stil IEEE); zitieren mit `\cite{Schlüssel}` |
+| `images/plakat/` | Grafiken (PDF) |
+| `tools/md2tex.py` | Konverter, mit dem die Kapitel aus der Markdown-Fassung erzeugt wurden |
+
+## Offene Punkte
+
+Alle offenen Stellen sind im Text mit `\offen{...}` markiert und erscheinen im PDF **rot in eckigen Klammern**. Im Editor nach `\offen{` suchen, um sie zu finden. Fehlende Abbildungen sind als Rahmen mit `\platzhalter{...}` gesetzt.
+
+Die Kapitel wurden einmalig aus der Markdown-Fassung erzeugt und werden ab jetzt direkt in LaTeX bearbeitet. `tools/md2tex.py` erneut auszuführen (`python3 tools/md2tex.py <markdown-ordner> .`, braucht pandoc) überschreibt `content/chapter/`.
+
+---
+
 # DHBW Mosbach LaTeX Template
 
 Fork von [DHBW Heidenheim LaTeX Template](https://github.com/schnes4/dhbw-heidenheim-latex-template)

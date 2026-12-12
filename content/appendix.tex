@@ -1,3 +1,36 @@
 % !TeX root =../main.tex
 
-\chapter{erster Anhang}
+% Anhangsplan aus Kapitel 10 der Markdown-Fassung.
+% Quelltexte am besten mit \lstinputlisting[language=C++,caption={...}]{code/datei.cpp} einbinden.
+
+\chapter{Quelltext der Firmware v0.6}
+\label{anh:firmware}
+\offen{Quelltext einfügen: daq\_esp32p4.ino, config.h, daq\_logger.*, measurement\_source.h, temperature\_sensors.*, modbus\_meters.*}
+
+\chapter{Inbetriebnahme-Sketch für den Zähler}
+\label{anh:sdm230test}
+\offen{Quelltext einfügen: sdm230\_test.ino}
+
+\chapter{Archivierte Vorarbeiten}
+\label{anh:archiv}
+\offen{Quelltext einfügen: ethernet\_connection.*, api\_client.*, datenmodell.sql, test\_api\_server.py}
+
+\chapter{Entwurf der ESPHome-Gerätekonfiguration}
+\label{anh:esphome}
+\offen{Konfiguration für Option A einfügen}
+
+Das ESPHome-Package \texttt{energielogger} und der Test-Client von M.~Pfenning werden nicht abgedruckt, sondern zitiert \cite{PfenningPackage}.
+
+\chapter{Registertabelle SDM230}
+\label{anh:register}
+\offen{vollständige Registertabelle einfügen (Auswahl siehe Tabelle~\ref{tab:5.5})}
+
+\chapter{Schaltplan in voller Größe}
+\label{anh:schaltplan}
+\begin{center}
+\includegraphics[width=0.8\textheight,height=\textwidth,keepaspectratio,angle=90]{plakat/01_schaltplan}
+\end{center}
+
+\chapter{Messprotokolle}
+\label{anh:messprotokolle}
+\offen{Messprotokolle der Inbetriebnahme und des Dauertests einfügen}

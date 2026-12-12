@@ -1,0 +1,326 @@
+%!TEX root = ../../main.tex
+% Automatisch aus studienarbeit/05_Hardware.md erzeugt, danach frei editierbar.
+
+\hypertarget{sec:5}{%
+\chapter{Hardware und Verdrahtung}\label{sec:5}}
+
+Dieses Kapitel beschreibt die eingesetzten Komponenten, die Gründe für ihre Auswahl und die Verdrahtung. Werte, die aus Datenblättern oder Herstellerseiten stammen, sind als solche gekennzeichnet. Pinbelegungen, die noch gegen das Header-Pinout des Boards zu prüfen sind, sind als vorläufig markiert.
+
+\hypertarget{sec:5.1}{%
+\section{Mikrocontroller-Board Waveshare ESP32-P4-WIFI6-POE-ETH}\label{sec:5.1}}
+
+Als zentrale Recheneinheit dient ein Entwicklungsboard von Waveshare mit dem Mikrocontroller ESP32-P4 von Espressif.
+
+\begingroup\small
+\begin{xltabular}{\textwidth}{l >{\raggedright\arraybackslash\hsize=1.21\hsize}X >{\raggedright\arraybackslash\hsize=0.79\hsize}X}
+\caption{Technische Daten des Boards \label{tab:5.1}}\\
+\toprule
+\textbf{Merkmal} & \textbf{Wert} & \textbf{Quelle} \\
+\midrule
+\endfirsthead
+\multicolumn{3}{l}{\footnotesize\emph{Fortsetzung}}\\
+\toprule
+\textbf{Merkmal} & \textbf{Wert} & \textbf{Quelle} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+SoC & ESP32-P4, Dual-Core RISC-V, 360 MHz & Händlerseite \\
+Speicher & 32 MB PSRAM, 32 MB Flash & Händlerseite \\
+Ethernet & 100 Mbit/s, RJ45, Power over Ethernet (PoE) & Händlerseite \\
+Ethernet-PHY & IP101, PHY-Adresse 1; MDC GPIO 31, MDIO GPIO 52, Reset/Power GPIO 51, RMII-Takt extern an GPIO 50 & \cite{WaveshareP4}, \cite{ESPHomeDevices}, Board-Variante des Arduino-Cores \\
+WLAN & Wi-Fi 6 über Koprozessor ESP32-C6 (Anbindung per SDIO, „ESP-Hosted``) & Händlerseite \\
+Belegte GPIOs & 7, 8 (I²C), 9--13 und 53 (Audio), 39--44 (SD-Karte), 28--35 und 49--52 (Ethernet) & \cite{WaveshareP4} \\
+\end{xltabular}
+\endgroup
+
+\textbf{Auswahlgründe.} Für den Einsatz in einem Heizungs- oder Technikraum sprechen drei Eigenschaften des Boards:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{Kabelgebundenes Ethernet.} Technikräume liegen häufig im Keller, wo der WLAN-Empfang schwach ist. Eine Kabelverbindung ist robuster und liefert reproduzierbare Verbindungsqualität.
+\item
+  \textbf{Power over Ethernet.} Versorgung und Daten laufen über ein einziges Kabel. Ein separates Netzteil im Heizraum entfällt, sofern ein PoE-Switch oder -Injektor vorhanden ist.
+\item
+  \textbf{Großer Speicher.} 32 MB PSRAM bieten reichlich Platz für eine Warteschlange, die bei längeren Netzausfällen viele Stunden Messwerte aufnehmen kann.
+\end{enumerate}
+
+\textbf{Chip-Revision.} Die Taktangabe von 360 MHz deutet auf eine frühe Revision des ESP32-P4 (vor v3.0, sogenannte \emph{Engineering Samples}) hin; spätere Revisionen laufen mit 400 MHz. Für die Software ist das insofern relevant, als die Entwicklungsumgebungen unterschiedliche Board-Definitionen für die Revisionen anbieten (in PlatformIO etwa \texttt{esp32-p4} gegenüber \texttt{esp32-p4\_\allowbreak{}r3}). Die tatsächliche Revision gibt das Flash-Werkzeug \texttt{esptool} beim ersten Verbinden aus. \offen{Revision einfügen}
+
+\textbf{WLAN.} Der ESP32-P4 besitzt selbst kein Funkmodul. WLAN wird über einen zusätzlichen ESP32-C6 bereitgestellt, der per SDIO angebunden ist. In der ESPHome-Community wird für dieses Board über instabiles WLAN berichtet (SDIO-Fehler, Neustarts), während Ethernet stabil läuft \cite{HACommunity}. Da das Projekt ohnehin Ethernet vorsieht, wurde in der eigenen Firmware auf einen WLAN-Rückfallweg verzichtet.
+
+\hypertarget{sec:5.2}{%
+\section{Temperaturmessung mit DS18B20}\label{sec:5.2}}
+
+\textbf{Fühler.} Eingesetzt werden mindestens zwölf DS18B20 in wasserdichter Ausführung (Edelstahlhülse, angegossenes Kabel). Die Eigenschaften des Sensors sind in Kapitel~\ref{sec:3.3} beschrieben.
+
+\textbf{Messstellen.} Typische Messstellen an einer Heizungsanlage sind:
+
+\begingroup\small
+\begin{xltabular}{\textwidth}{l >{\raggedright\arraybackslash\hsize=1.00\hsize}X}
+\caption{Mögliche Zuordnung der Messstellen (Beispiel) \label{tab:5.2}}\\
+\toprule
+\textbf{Schlüssel} & \textbf{Messstelle (Beispiel)} \\
+\midrule
+\endfirsthead
+\multicolumn{2}{l}{\footnotesize\emph{Fortsetzung}}\\
+\toprule
+\textbf{Schlüssel} & \textbf{Messstelle (Beispiel)} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+\texttt{temp\_\allowbreak{}1} / \texttt{temp\_\allowbreak{}2} & Kessel bzw. Wärmeerzeuger Vorlauf / Rücklauf \\
+\texttt{temp\_\allowbreak{}3} / \texttt{temp\_\allowbreak{}4} & Heizkreis 1 Vorlauf / Rücklauf \\
+\texttt{temp\_\allowbreak{}5} / \texttt{temp\_\allowbreak{}6} & Heizkreis 2 Vorlauf / Rücklauf \\
+\texttt{temp\_\allowbreak{}7} / \texttt{temp\_\allowbreak{}8} & Pufferspeicher oben / unten \\
+\texttt{temp\_\allowbreak{}9} / \texttt{temp\_\allowbreak{}10} & Warmwasserspeicher / Zirkulation \\
+\texttt{temp\_\allowbreak{}11} & Heizraum \\
+\texttt{temp\_\allowbreak{}12} & Außentemperatur oder weitere Messstelle \\
+\end{xltabular}
+\endgroup
+
+\begin{quote}
+\offen{ergänzen, offen} Tatsächliche Messstellen am Versuchsaufbau, Leitungslängen je Fühler, Zuordnung zu den ROM-IDs, Foto der Montage.
+\end{quote}
+
+\textbf{Montage.} Für eine aussagekräftige Messung der Medientemperatur sollten Anlegefühler wärmeleitend (Wärmeleitpaste) und mechanisch fest (Rohrschelle oder Kabelbinder) am blanken Rohr befestigt und anschließend mit der Rohrisolierung überdeckt werden. Andernfalls misst der Fühler eine Mischung aus Rohr- und Raumtemperatur. Tauchhülsen sind genauer, erfordern aber einen Eingriff in die Anlage.
+
+\textbf{Busaufteilung.} Die Fühler werden auf \textbf{zwei 1-Wire-Busse} zu je sechs Sensoren aufgeteilt. Das hat drei Vorteile:
+
+\begin{itemize}
+\tightlist
+\item
+  Die Leitungslängen und die kapazitive Last je Bus werden kleiner, die Signalflanken bleiben sauber.
+\item
+  Ein Kurzschluss oder Kabelschaden legt nur einen Bus lahm; die Hälfte der Messstellen bleibt verfügbar.
+\item
+  Die Busse lassen sich räumlich sinnvoll zuordnen, zum Beispiel ein Bus für den Wärmeerzeuger und ein Bus für die Heizkreise und Speicher.
+\end{itemize}
+
+Die Firmware unterstützt bis zu vier Busse mit je bis zu 16 Sensoren, also bis zu 64 Fühler (Kapitel~\ref{sec:6.5}).
+
+\textbf{Verdrahtung.} Jeder Bus besteht aus drei Adern: Versorgung (VDD, 3,3 V), Daten (DQ) und Masse (GND). Je Bus wird ein Pull-up-Widerstand von 4,7 kΩ zwischen DQ und 3,3 V geschaltet, möglichst nah am Mikrocontroller. Empfohlen werden:
+
+\begin{itemize}
+\tightlist
+\item
+  Linientopologie mit kurzen Stichleitungen zu den Fühlern,
+\item
+  externe Versorgung statt parasitärer Versorgung,
+\item
+  geschirmtes, paarweise verdrilltes Kabel (z. B. Telefon- oder Netzwerkkabel; DQ und GND als Paar),
+\item
+  Schirm einseitig auf Masse.
+\end{itemize}
+
+\begingroup\small
+\begin{xltabular}{\textwidth}{l >{\raggedright\arraybackslash\hsize=0.98\hsize}X >{\raggedright\arraybackslash\hsize=1.02\hsize}X l}
+\caption{Belegung der 1-Wire-Busse (GPIOs vorläufig, gegen Header-Pinout prüfen) \label{tab:5.3}}\\
+\toprule
+\textbf{Bus} & \textbf{GPIO (vorläufig)} & \textbf{Pull-up} & \textbf{Fühler} \\
+\midrule
+\endfirsthead
+\multicolumn{4}{l}{\footnotesize\emph{Fortsetzung}}\\
+\toprule
+\textbf{Bus} & \textbf{GPIO (vorläufig)} & \textbf{Pull-up} & \textbf{Fühler} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+A & GPIO 20 & 4,7 kΩ nach 3,3 V & \texttt{temp\_\allowbreak{}1} \ldots{} \texttt{temp\_\allowbreak{}6} \\
+B & GPIO 21 & 4,7 kΩ nach 3,3 V & \texttt{temp\_\allowbreak{}7} \ldots{} \texttt{temp\_\allowbreak{}12} \\
+\end{xltabular}
+\endgroup
+
+\hypertarget{sec:5.3}{%
+\section{Energiezähler Eastron SDM230-Modbus}\label{sec:5.3}}
+
+Der SDM230-Modbus ist ein einphasiger Energiezähler für die Hutschiene mit zwei Teilungseinheiten Breite. Er wird auf der 230-V-Seite in den zu messenden Stromkreis geschaltet. Diesen Aufbau stellt laut Aufgabenstellung der Betreuer; Arbeiten an der 230-V-Seite gehören nicht zu dieser Arbeit und dürfen nur durch eine Elektrofachkraft ausgeführt werden.
+
+\begingroup\small
+\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash\hsize=1.02\hsize}X >{\raggedright\arraybackslash\hsize=0.98\hsize}X}
+\caption{Technische Daten SDM230-Modbus \label{tab:5.4}}\\
+\toprule
+\textbf{Merkmal} & \textbf{Wert (Datenblatt \cite{SDM230})} \\
+\midrule
+\endfirsthead
+\multicolumn{2}{l}{\footnotesize\emph{Fortsetzung}}\\
+\toprule
+\textbf{Merkmal} & \textbf{Wert (Datenblatt \cite{SDM230})} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Nennspannung / Arbeitsbereich & 230 V AC / 176--276 V \\
+Strom & Bezugsstrom Ib 10 A, Grenzstrom Imax 100 A, Anlaufstrom 0,4 \% von Ib \\
+Genauigkeit & Wirkenergie Klasse 1 (IEC 62053-21), Spannung und Strom 0,5 \% \\
+Kommunikationsklemmen & 5 = A, 6 = B, 7 = GND; 8--10 Impulsausgang \\
+Modbus-Werkseinstellung & Adresse 001 (einstellbar 1--247), 9600 Baud, keine Parität, 1 Stoppbit \\
+Impulsausgang & 1000 Impulse/kWh (konfigurierbar), Impulsbreite 200/100/60 ms \\
+Setup & Passwort ab Werk 1000; Menüpunkte „Add`` (Adresse), „bd`` (Baudrate), „PrtY`` (Parität) \\
+\end{xltabular}
+\endgroup
+
+\textbf{Baudrate.} Das vorliegende Datenblatt nennt 9600 Baud als Werkseinstellung. Die Dokumentation der ESPHome-Komponente \texttt{sdm\_\allowbreak{}meter} gibt dagegen für SDM230M und SDM120M 2400 Baud an \cite{ESPHomeSDM}. Maßgeblich ist die Einstellung am Gerät, die im Setup-Menü unter „bd`` angezeigt wird. \offen{abgelesenen Wert einfügen}
+
+\textbf{Register.} Die Messwerte liegen in Input-Registern (Funktionscode 04) als 32-bit-Gleitkommazahlen mit dem höherwertigen Wort zuerst. Die Adressen wurden mit einer veröffentlichten Registerliste abgeglichen \cite{UbidotsSDM230}.
+
+\begingroup\small
+\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash\hsize=1.24\hsize}X l l >{\raggedright\arraybackslash\hsize=0.76\hsize}X}
+\caption{Input-Register des SDM230 (Auswahl) \label{tab:5.5}}\\
+\toprule
+\textbf{Messgröße} & \textbf{Register (hex)} & \textbf{Einheit} & \textbf{in Firmware v0.6} \\
+\midrule
+\endfirsthead
+\multicolumn{4}{l}{\footnotesize\emph{Fortsetzung}}\\
+\toprule
+\textbf{Messgröße} & \textbf{Register (hex)} & \textbf{Einheit} & \textbf{in Firmware v0.6} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Spannung & 0x0000 & V & ja (\texttt{U}) \\
+Strom & 0x0006 & A & ja (\texttt{I}) \\
+Wirkleistung & 0x000C & W & ja (\texttt{P}) \\
+Scheinleistung & 0x0012 & VA & -- \\
+Blindleistung & 0x0018 & var & -- \\
+Leistungsfaktor & 0x001E & -- & nur Test-Sketch \\
+Phasenwinkel & 0x0024 & ° & -- \\
+Frequenz & 0x0046 & Hz & ja (\texttt{f}) \\
+Bezug (Import) Wirkenergie & 0x0048 & kWh & ja (\texttt{E\_\allowbreak{}import}) \\
+Einspeisung (Export) Wirkenergie & 0x004A & kWh & ja (\texttt{E\_\allowbreak{}export}) \\
+Gesamt-Wirkenergie & 0x0156 & kWh & nur Test-Sketch \\
+\end{xltabular}
+\endgroup
+
+Die Energieregister sind Zählerstände. Sie steigen monoton, überstehen Spannungsausfälle und werden gemäß der Schnittstelle immer als Gesamtstand übertragen (Kapitel~\ref{sec:7.3}). Die Registeradressen in der Tabelle sind 0-basiert, so wie sie im Telegramm stehen. In Herstellerunterlagen werden Input-Register häufig mit dem Präfix 3 und 1-basiert angegeben (z. B. 30001 für 0x0000); bei der Übernahme in die Konfiguration ist darauf zu achten.
+
+\hypertarget{sec:5.4}{%
+\section{Pegelwandler TTL/RS485}\label{sec:5.4}}
+
+Der Mikrocontroller arbeitet mit 3,3-V-Logikpegeln an seinem UART. Für die Verbindung zum RS485-Bus des Zählers wird ein Pegelwandler vom Typ \textbf{Waveshare TTL TO RS485 (C)} eingesetzt \cite{WaveshareRS485}.
+
+\begingroup\small
+\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash\hsize=1.11\hsize}X >{\raggedright\arraybackslash\hsize=0.89\hsize}X}
+\caption{Eigenschaften des Pegelwandlers \label{tab:5.6}}\\
+\toprule
+\textbf{Merkmal} & \textbf{Wert} \\
+\midrule
+\endfirsthead
+\multicolumn{2}{l}{\footnotesize\emph{Fortsetzung}}\\
+\toprule
+\textbf{Merkmal} & \textbf{Wert} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Funktion & Umsetzung UART (TTL) ↔ RS485, galvanisch getrennt \\
+Versorgung & 3,3 V oder 5 V \\
+Schutz & Überstromschutz, TVS-Dioden \\
+Richtungsumschaltung & automatisch, kein DE/RE-Pin \\
+Abschluss & 120 Ω, zuschaltbar \\
+Anschlüsse TTL-Seite & VCC, GND, TXD, RXD \\
+Anschlüsse RS485-Seite & A+, B−, PE/SGND \\
+\end{xltabular}
+\endgroup
+
+\textbf{Galvanische Trennung.} Der Wandler trennt die Masse des Mikrocontrollers von der Bezugsmasse des RS485-Busses. Potenzialunterschiede zwischen Zählerschrank und Heizraum oder Störspitzen auf der 230-V-Seite können so nicht auf den Mikrocontroller durchschlagen (Anforderung N8).
+
+\textbf{Automatische Richtungsumschaltung.} Weil der Wandler selbst erkennt, wann gesendet wird, braucht die Firmware kein Steuersignal für die Senderichtung. Der Modbus-Client wird deshalb ohne RTS-Pin initialisiert (Kapitel~\ref{sec:6.6}).
+
+\textbf{Verdrahtung.} TX und RX werden gekreuzt, da die Beschriftung am Modul aus Sicht des Moduls gilt:
+
+\begingroup\small
+\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash\hsize=1.05\hsize}X l >{\raggedright\arraybackslash\hsize=0.95\hsize}X}
+\caption{Verdrahtung RS485 (GPIOs vorläufig) \label{tab:5.7}}\\
+\toprule
+\textbf{ESP32-P4} & \textbf{Wandler} & \textbf{SDM230} \\
+\midrule
+\endfirsthead
+\multicolumn{3}{l}{\footnotesize\emph{Fortsetzung}}\\
+\toprule
+\textbf{ESP32-P4} & \textbf{Wandler} & \textbf{SDM230} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+GPIO 22 (UART1 TX, vorläufig) & RXD &  \\
+GPIO 23 (UART1 RX, vorläufig) & TXD &  \\
+3V3 & VCC &  \\
+GND & GND &  \\
+ & A+ & Klemme 5 (A) \\
+ & B− & Klemme 6 (B) \\
+ & PE/SGND & Klemme 7 (GND), empfohlen \\
+\end{xltabular}
+\endgroup
+
+Als Leitung zwischen Wandler und Zähler eignet sich ein verdrilltes Adernpaar für A und B mit einer dritten Ader für die Bezugsmasse. Bei kurzen Leitungen ist der Abschlusswiderstand nicht erforderlich; bei längeren Leitungen wird er am Wandler zugeschaltet und am letzten Zähler der Linie ein zweiter vorgesehen.
+
+\textbf{Typische Fehler bei der Inbetriebnahme} sind vertauschte Adern A/B, vertauschte Leitungen TX/RX, abweichende Baudrate oder Parität und eine falsche Zähleradresse. In allen Fällen antwortet der Zähler nicht, und der Mikrocontroller meldet einen Timeout. Der Inbetriebnahme-Sketch (Kapitel~\ref{sec:6.9}) gibt deshalb bei einem Timeout eine Checkliste genau dieser Punkte aus.
+
+\hypertarget{sec:5.5}{%
+\section{Modbus-LAN-Gateway (Alternative)}\label{sec:5.5}}
+
+Laut Aufgabenstellung stellt der Betreuer ein Modbus-LAN-Gateway bereit, das Modbus TCP aus dem Netzwerk auf Modbus RTU am RS485-Bus umsetzt (Kapitel~\ref{sec:3.5}). In diesem Fall entfällt der Pegelwandler am Mikrocontroller; das Gateway wird im Zählerschrank mit dem RS485-Bus der Zähler und über Ethernet mit dem lokalen Netz verbunden. Der Mikrocontroller spricht das Gateway über seine IP-Adresse auf Port 502 an und wählt den Zähler über die Unit-ID.
+
+\begin{quote}
+\offen{ergänzen, offen} Modell des Gateways, Konfiguration (IP-Adresse, serielle Parameter, Timeout), Foto.
+\end{quote}
+
+\hypertarget{sec:5.6}{%
+\section{Energieversorgung und Netzanbindung}\label{sec:5.6}}
+
+Das Board wird über PoE versorgt, wenn ein PoE-fähiger Switch oder ein PoE-Injektor zur Verfügung steht. Alternativ ist eine Versorgung mit 5 V über USB-C möglich, die auch für Programmierung und Seriellen Monitor genutzt wird. Die 1-Wire-Fühler und der Pegelwandler werden aus dem 3,3-V-Ausgang des Boards versorgt.
+
+\begin{quote}
+\offen{ergänzen} Tatsächliche Versorgung im Aufbau (PoE-Switch/-Injektor, Modell), gemessene Leistungsaufnahme, falls erhoben \offen{Messwert einfügen}.
+\end{quote}
+
+Die Netzanbindung erfolgt per Ethernet an den Router des Gebäudes oder an einen LTE-Router. Das Gerät bezieht seine IP-Adresse per DHCP und benötigt nur ausgehende Verbindungen: DNS, SNTP (UDP 123) und HTTPS (TCP 443) zur Plattform. Weder eine Portfreigabe noch eine feste IP-Adresse sind erforderlich.
+
+\hypertarget{sec:5.7}{%
+\section{Pinbelegung und Schaltplan}\label{sec:5.7}}
+
+Die folgende Tabelle fasst die Belegung aller verwendeten Anschlüsse zusammen.
+
+\begingroup\small
+\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash\hsize=1.03\hsize}X l >{\raggedright\arraybackslash\hsize=0.97\hsize}X}
+\caption{Pinbelegung (vorläufig) \label{tab:5.8}}\\
+\toprule
+\textbf{Funktion} & \textbf{GPIO} & \textbf{Bemerkung} \\
+\midrule
+\endfirsthead
+\multicolumn{3}{l}{\footnotesize\emph{Fortsetzung}}\\
+\toprule
+\textbf{Funktion} & \textbf{GPIO} & \textbf{Bemerkung} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+1-Wire Bus A & 20 & vorläufig, 4,7 kΩ Pull-up \\
+1-Wire Bus B & 21 & vorläufig, 4,7 kΩ Pull-up \\
+UART1 TX → RS485-Wandler RXD & 22 & vorläufig \\
+UART1 RX ← RS485-Wandler TXD & 23 & vorläufig \\
+Ethernet (IP101, RMII) & 28--35, 49--52 & fest durch Board belegt \\
+Serieller Monitor & USB & 115 200 Baud \\
+\end{xltabular}
+\endgroup
+
+Bei der Auswahl der GPIOs wurden alle laut Waveshare-Wiki durch Ethernet, SD-Karte, Audio und I²C belegten Pins ausgeschlossen. Vor dem Löten oder Stecken ist die Belegung gegen das Pinout der Stiftleiste des Boards zu prüfen. \offen{nach Abgleich anpassen}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth,height=0.75\textheight,keepaspectratio]{plakat/01_schaltplan}
+\caption[Schaltplan]{Schaltplan: 12 DS18B20 an zwei 1-Wire-Bussen, SDM230 über galvanisch getrennten RS485-Wandler, Ethernet mit PoE. Vorläufige GPIOs sind im Plan mit * markiert.}
+\label{fig:6}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\platzhalter{Foto einfügen}
+\caption[Foto des Versuchsaufbaus]{Foto des Versuchsaufbaus.}
+\label{fig:7}
+\end{figure}

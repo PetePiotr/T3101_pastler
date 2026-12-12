@@ -6,7 +6,8 @@
 
 %%**************************************************************
 %%
-%% DHBW Heidenheim - Template for Bachelor Thesis
+%% DHBW Mosbach - Studienarbeit T3100 (DAQ ESP32-P4)
+%% Kompilieren: latexmk (Einstellungen in .latexmkrc)
 %%
 %% Bevor usisng this template please have a look at the REAMDME.md file
 %%
@@ -17,6 +18,7 @@
 \input{content/glossary}
 
 \begin{document}
+
 
 % Cover
 \begin{spacing}{1}
@@ -63,6 +65,8 @@
 
 % Acronyms
 \cleardoublepage
+% alle Abkürzungen und Glossareinträge ausgeben, auch ohne \gls im Text
+\glsaddall
 \printglossary[type=acronym, title={\acronymsPhrase}, style=index]
 
 % List of Figures
@@ -73,9 +77,9 @@
 \cleardoublepage
 \listoftables
 
-% List of Listings
-\cleardoublepage
-\lstlistoflistings
+% List of Listings (erst sinnvoll, wenn Listings eine caption haben)
+% \cleardoublepage
+% \lstlistoflistings
 \cleardoublepage
 
 \end{spacing}
@@ -84,9 +88,15 @@
 
 \pagestyle{headings}
 
-\input{content/chapter/01.tex}
-\input{content/chapter/02.tex}
-\input{content/chapter/03.tex}
+\input{content/chapter/01_einleitung}
+\input{content/chapter/02_aufgabenstellung_und_abgrenzung}
+\input{content/chapter/03_grundlagen}
+\input{content/chapter/04_anforderungen_und_konzept}
+\input{content/chapter/05_hardware}
+\input{content/chapter/06_firmware}
+\input{content/chapter/07_serveranbindung_und_visualisierung}
+\input{content/chapter/08_test_und_inbetriebnahme}
+\input{content/chapter/09_zusammenfassung_und_ausblick}
 
 \clearpage
 
@@ -94,13 +104,14 @@
 
 \cleardoublepage
 \begin{spacing}{1.175}
-    \printbibliography
+    % alle Einträge aus bibliographie.bib ausgeben, auch die nicht zitierten
+    \nocite{*}
+    \printbibliography[title=Literaturverzeichnis]
 \end{spacing}
 
 % Glossar
-% \cleardoublepage
-% \printglossary[style=altlist,title=\glossaryPhrase]
-% \input{content/glossary}
+\cleardoublepage
+\printglossary[style=altlist,title=\glossaryPhrase]
 
 % Appendix
 \clearpage

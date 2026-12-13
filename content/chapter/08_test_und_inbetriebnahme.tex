@@ -20,7 +20,7 @@ Mit Version~0.4 wurde der Weg vom Gerät bis zur Datenbank simuliert. Das von de
 
 \section{Inbetriebnahme am Versuchsaufbau}\label{sec:8.4}
 
-Die Inbetriebnahme ging vom Einfachen zum Komplexen, damit sich Fehler eindeutig zuordnen lassen: zuerst das Board allein, dann ein einzelner Fühler, danach mehrere Fühler auf beiden Bussen, anschließend der Zähler mit einem eigenen Test-Sketch, der bei einer Zeitüberschreitung eine Prüfliste der typischen Verdrahtungsfehler ausgibt, und zuletzt die vollständige Firmware mit Netz und Plattform. Der umfangreichste Test lief mit neun DS18B20 gleichzeitig. \offen{Ablauf und Beobachtungen je Schritt, Aufteilung der neun Fühler auf die Busse}
+Die Inbetriebnahme ging vom Einfachen zum Komplexen, damit sich Fehler eindeutig zuordnen lassen: zuerst das Board allein, dann ein einzelner Fühler, danach mehrere Fühler auf beiden Bussen, anschließend der Zähler mit einem eigenen Test-Sketch, der bei einer Zeitüberschreitung eine Prüfliste der typischen Verdrahtungsfehler ausgibt, und zuletzt die Anbindung an Netz und Plattform. Der umfangreichste Test lief mit neun DS18B20 gleichzeitig. \offen{Ablauf und Beobachtungen je Schritt, Aufteilung der neun Fühler auf die Busse}
 
 Um systematische Abweichungen zu erkennen, werden die Fühler gemeinsam in ein Gefäß mit gut durchmischtem Wasser getaucht und gleichzeitig ausgelesen. Liegen die Abweichungen vom Mittelwert innerhalb der Herstellerangabe von $\pm\SI{0,5}{\kelvin}$, ist keine Korrektur nötig. Die Zählerwerte werden zum selben Zeitpunkt am Display des SDM230 und in der Ausgabe der Firmware abgelesen und verglichen (Tabelle~\ref{tab:8.1}).
 

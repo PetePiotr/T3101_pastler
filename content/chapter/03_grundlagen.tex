@@ -32,7 +32,7 @@ Bei niedriger Datenrate sind Leitungslängen bis etwa \SI{1200}{\metre} möglich
 
 Modbus ist ein offenes Protokoll nach dem Client-Server-Prinzip, das von nahezu allen elektronischen Energiezählern unterstützt wird \cite{ModbusAP, Schnell2019}. Der Client, hier der Mikrocontroller, sendet eine Anfrage, der adressierte Server antwortet; unaufgefordert sendet ein Server nie. Messwerte liegen bei Energiezählern in Input-Registern, die mit dem Funktionscode 04 gelesen werden, Einstellungen in Holding-Registern (Funktionscode 03). Ein Register ist 16~bit breit, eine Gleitkommazahl nach IEEE~754 belegt zwei Register \cite{IEEE754}. In welcher Reihenfolge die beiden Wörter stehen, legt die Spezifikation nicht fest; bei Eastron-Zählern steht das höherwertige Wort zuerst.
 
-Bei Modbus RTU werden die Daten binär über eine serielle Leitung übertragen, in der Regel über RS485. Den Aufbau eines Telegramms zeigt Tabelle~\ref{tab:3.1}. Anfang und Ende erkennt der Empfänger an einer Sendepause von mindestens 3,5 Zeichenzeiten, bei \SI{9600}{Baud} also rund \SI{3,6}{\milli\second}. Baudrate, Parität und Stoppbits müssen deshalb auf beiden Seiten exakt übereinstimmen \cite{ModbusSerial}.
+Bei Modbus RTU werden die Daten binär über eine serielle Leitung übertragen, in der Regel über RS485. Den Aufbau eines Telegramms zeigt Tabelle~\ref{tab:3.1}. Anfang und Ende erkennt der Empfänger an einer Sendepause von mindestens 3,5 Zeichenzeiten, bei \SI{9600}{Baud} und 11~bit je Zeichen also rund \SI{4}{\milli\second}. Baudrate, Parität und Stoppbits müssen deshalb auf beiden Seiten exakt übereinstimmen \cite{ModbusSerial}.
 
 \begingroup\small
 \begin{xltabular}{\textwidth}{l l >{\raggedright\arraybackslash}X}
@@ -79,7 +79,7 @@ Ein Server kann ein solches Gerät daher nicht abfragen (Pull). Funktionieren ka
 
 Bei der Übertragung über das öffentliche Internet sind Vertraulichkeit, Integrität und Authentizität zu sichern \cite{Eckert2023}. TLS verschlüsselt die Verbindung und authentifiziert den Server über ein Zertifikat, dessen Kette das Gerät bis zu einem hinterlegten Wurzelzertifikat prüft \cite{RFC8446}. Unterbleibt diese Prüfung, ist die Verbindung zwar verschlüsselt, ein Angreifer könnte sich aber als Server ausgeben.
 
-Das Gerät selbst authentifiziert TLS in der üblichen Konfiguration nicht. Dafür nutzt die Plattform einen Message Authentication Code nach dem HMAC-Verfahren mit der Hashfunktion SHA-256 \cite{RFC2104, FIPS180}. Gerät und Server teilen ein Geheimnis $K$, das Secret, und das Gerät sendet zu jeder Nachricht $m$ den Wert
+Das Gerät als Client authentifiziert TLS in der üblichen Konfiguration dagegen nicht. Dafür nutzt die Plattform einen Message Authentication Code nach dem HMAC-Verfahren mit der Hashfunktion SHA-256 \cite{RFC2104, FIPS180}. Gerät und Server teilen ein Geheimnis $K$, das Secret, und das Gerät sendet zu jeder Nachricht $m$ den Wert
 \begin{equation}
 \mathrm{HMAC}(K,m) = H\bigl((K \oplus \mathit{opad}) \,\Vert\, H((K \oplus \mathit{ipad}) \,\Vert\, m)\bigr)
 \end{equation}
@@ -98,6 +98,6 @@ Damit setzt das Verfahren eine korrekte Uhr voraus. Ein ESP32 besitzt keine batt
 
 \section{Firmware-Ebenen für den ESP32}\label{sec:3.8}
 
-Für ESP32-Mikrocontroller gibt es mehrere aufeinander aufbauende Programmierebenen. ESP-IDF ist das Framework des Herstellers auf Basis von FreeRTOS mit Treibern, Netzwerk- und TLS-Stapel, nichtflüchtigem Speicher (NVS) und Task-Watchdog \cite{ESPIDF}. Der Arduino-ESP32-Core setzt darauf auf und öffnet das Ökosystem der Arduino-Bibliotheken; den ESP32-P4 unterstützt er ab Version~3 \cite{ArduinoESP32}. ESPHome erzeugt schließlich aus einer deklarativen YAML-Konfiguration den C++-Code und unterstützt den ESP32-P4 seit Version 2025.6 \cite{ESPHome2025.6}.
+Für ESP32-Mikrocontroller gibt es mehrere aufeinander aufbauende Programmierebenen. ESP-IDF ist das Framework des Herstellers auf Basis von FreeRTOS mit Treibern, Netzwerk- und TLS-Stapel, nichtflüchtigem Speicher (NVS) und Task-Watchdog \cite{ESPIDF}. Der Arduino-ESP32-Core setzt darauf auf und öffnet das Ökosystem der Arduino-Bibliotheken; den ESP32-P4 unterstützt er in der Versionsreihe~3.x \cite{ArduinoESP32}. ESPHome erzeugt schließlich aus einer deklarativen YAML-Konfiguration den C++-Code und unterstützt den ESP32-P4 seit Version 2025.6 \cite{ESPHome2025.6}.
 
 Ein Task-Watchdog ist ein Zeitgeber, den die überwachte Programmschleife regelmäßig zurücksetzen muss. Bleibt das aus, löst er einen Neustart aus, dessen Ursache sich danach abfragen lässt \cite{ESPIDF}.

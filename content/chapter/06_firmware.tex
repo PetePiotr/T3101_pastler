@@ -8,11 +8,11 @@ Die Firmware für den ESP32-P4 ist in C++ auf Basis des Arduino-ESP32-Cores ents
 
 Verwendet wird der Arduino-ESP32-Core in Version~3.2.0 auf Basis von ESP-IDF~5.4 \cite{ArduinoESP32}. Seine Board-Definition enthält bereits die Ethernet-Parameter des Waveshare-Boards, sodass die Netzwerkschnittstelle ohne weitere Angaben startet. Für die Temperaturfühler kommen die Bibliotheken OneWireNg~0.14.1 und DallasTemperature~4.0.6 zum Einsatz, für den Zähler eModbus~1.7.4 \cite{OneWireNg, DallasTemperature, eModbus}.
 
-Die Wahl von OneWireNg war nicht von Anfang an vorgesehen. Die verbreitete Bibliothek OneWire~2.3.8 \cite{OneWire} kompiliert für den ESP32-P4 nicht, weil sie für das zeitkritische Bit-Timing direkt auf GPIO-Register zugreift, deren Datentypen beim P4 anders definiert sind als bei älteren ESP32-Varianten. OneWireNg nutzt stattdessen die Hardware-Abstraktionsschicht von ESP-IDF und bringt eine kompatible Header-Datei mit, auf der DallasTemperature unverändert aufsetzt.
+Die Wahl von OneWireNg war nicht von Anfang an vorgesehen. Die verbreitete Bibliothek OneWire~2.3.8 \cite{OneWire} kompiliert für den ESP32-P4 nicht, weil sie für das zeitkritische Bit-Timing direkt auf GPIO-Register zugreift, die beim P4 anders definiert sind. OneWireNg nutzt stattdessen die Hardware-Abstraktionsschicht von ESP-IDF und bringt eine kompatible Header-Datei mit, auf der DallasTemperature unverändert aufsetzt.
 
 \section{Entwicklungsverlauf und Architektur}\label{sec:6.2}
 
-Die Firmware ist in sechs Schritten entstanden. Version~0.1 enthielt Ethernet, NTP, 1-Wire, Modbus TCP, einen Ringpuffer im PSRAM und einen JSON-Upload. In den Versionen~0.2 und 0.3 wurden Datenmodell und Ablauf vereinfacht, Version~0.4 führte die objektorientierte Struktur ein, und Version~0.5 ergänzte Modbus RTU über den RS485-Wandler. Weil sich der Zielserver mehrfach änderte, wurde in Version~0.6 die Netzwerkanbindung vorübergehend ausgelagert, um die Messtechnik unabhängig davon in Betrieb nehmen zu können.
+Die Firmware ist in sechs Schritten entstanden. Version~0.1 enthielt Ethernet, NTP, 1-Wire, Modbus TCP, einen Ringpuffer im PSRAM und einen JSON-Upload. In den Versionen~0.2 und 0.3 wurden Datenmodell und Ablauf vereinfacht; mit Version~0.3 entfiel dabei der Ringpuffer zugunsten eines direkten Versands alle \SI{10}{\second}. Version~0.4 führte die objektorientierte Struktur ein, und Version~0.5 ergänzte Modbus RTU über den RS485-Wandler. Weil sich der Zielserver mehrfach änderte, wurde in Version~0.6 die Netzwerkanbindung vorübergehend ausgelagert, um die Messtechnik unabhängig davon in Betrieb nehmen zu können.
 
 Kern der Architektur ist die abstrakte Klasse \texttt{MeasurementSource} (Listing~\ref{lst:source}). Die Ablaufsteuerung \texttt{DaqLogger} hält eine Liste solcher Messquellen und ruft in jedem Zyklus nacheinander \texttt{readAndPrint()} auf, ohne zu wissen, ob dahinter Temperaturfühler, Zähler oder eine künftige Sensorart stehen. Eine neue Sensorart erfordert nur eine weitere Unterklasse. Das entspricht dem Prinzip, gegen eine Schnittstelle statt gegen eine Implementierung zu programmieren \cite{Gamma1994}.
 
@@ -53,7 +53,7 @@ Ein Zyklus besteht aus der Temperaturwandlung von \SI{750}{\milli\second} je Bus
 
 \section{Temperaturerfassung und Plausibilitätsprüfung}\label{sec:6.4}
 
-Beim Start durchsucht die Klasse \texttt{TemperatureSensors} jeden Bus, prüft die CRC jeder gefundenen ROM-ID und setzt die Auflösung auf 12~bit. Die Zuordnung eines Fühlers zu seiner Messstelle erfolgt über die ROM-ID und nicht über die Reihenfolge der Suche, die sich beim Hinzufügen eines Fühlers ändern kann. In jedem Zyklus startet die Klasse die Wandlung auf jedem Bus, wartet die Wandlungszeit ab und liest jeden Fühler einzeln.
+Beim Start durchsucht die Klasse \texttt{TemperatureSensors} jeden Bus, prüft die CRC jeder gefundenen ROM-ID und setzt die Auflösung auf 12~bit. Die Zuordnung eines Fühlers zu seiner Messstelle erfolgt über die ROM-ID und nicht über die Reihenfolge der Suche, die sich beim Hinzufügen eines Fühlers ändern kann. In jedem Zyklus arbeitet die Klasse die Busse nacheinander ab: Sie startet die Wandlung aller Fühler eines Busses gleichzeitig, wartet die Wandlungszeit ab und liest dann jeden Fühler dieses Busses einzeln.
 
 Jeder Wert durchläuft anschließend die Prüfung in Listing~\ref{lst:reject} und Abbildung~\ref{fig:9}. Verworfen werden der Sonderwert für fehlende Antwort oder CRC-Fehler, Werte außerhalb des Fensters \SIrange{-40}{110}{\celsius}, die an einer Heizungsanlage physikalisch nicht auftreten, und der Einschaltwert von \SI{85}{\celsius}, sofern kein Vorwert existiert oder der Vorwert mehr als \SI{5}{\kelvin} entfernt liegt.
 
@@ -68,34 +68,34 @@ const char *TemperatureSensors::rejectReason(float t, float lastValid) const {
 }
 \end{lstlisting}
 
-Die dritte Regel ist ein Kompromiss. Würde jeder Wert von genau \SI{85}{\celsius} verworfen, gingen echte Messwerte eines heißen Vorlaufs verloren; würde keiner verworfen, erschienen nach Spannungseinbrüchen Sprünge auf \SI{85}{\celsius} im Verlauf. Die Regel nutzt aus, dass sich die Temperatur an einem Heizungsrohr innerhalb eines Messintervalls nicht sprunghaft ändert. Ein Übergang von 84,5 auf \SI{85}{\celsius} wird angenommen, ein Sprung von 40 auf \SI{85}{\celsius} verworfen. Nach einem Neustart kostet die Regel im ungünstigsten Fall einen Messwert.
+Die dritte Regel ist ein Kompromiss. Würde jeder Wert von genau \SI{85}{\celsius} verworfen, gingen echte Messwerte eines heißen Vorlaufs verloren; würde keiner verworfen, erschienen nach Spannungseinbrüchen Sprünge auf \SI{85}{\celsius} im Verlauf. Die Regel nutzt aus, dass sich die Temperatur an einem Heizungsrohr innerhalb eines Messintervalls nicht sprunghaft ändert. Ein Übergang von 84,5 auf \SI{85}{\celsius} wird angenommen, ein Sprung von 40 auf \SI{85}{\celsius} verworfen. Nach einem Neustart fehlt der Vorwert, sodass ein echter Wert von genau \SI{85,0}{\celsius} verworfen wird, bis ein anderer Wert vorliegt.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.85\textwidth]{plakat/05_plausibilitaet}
+\includegraphics[width=0.75\textwidth]{plakat/05_plausibilitaet}
 \caption{Ablauf der Plausibilitätsprüfung je Temperaturwert.}
 \label{fig:9}
 \end{figure}
 
 \section{Zählerauslesung und Dekodierung}\label{sec:6.5}
 
-Die Klasse \texttt{ModbusMeters} liest eine konfigurierbare Registertabelle. Jeder Eintrag beschreibt eine Messgröße mit Zähleradresse, Funktionscode, Registeradresse, Datentyp, Wortreihenfolge und Skalierungsfaktor. So lassen sich neben dem SDM230 auch Zähler einbinden, die Ganzzahlregister oder eine andere Wortreihenfolge verwenden; ein weiterer Zähler am selben Bus wird allein durch neue Tabelleneinträge ergänzt. Je Register sendet die Klasse eine synchrone Anfrage und wartet höchstens \SI{1}{\second} auf die Antwort.
+Die Klasse \texttt{ModbusMeters} liest eine konfigurierbare Registertabelle. Jeder Eintrag beschreibt eine Messgröße mit Zähleradresse, Funktionscode, Registeradresse, Datentyp, Wortreihenfolge und Skalierungsfaktor. So lassen sich neben dem SDM230 auch Zähler einbinden, die Ganzzahlregister oder eine andere Wortreihenfolge verwenden; ein weiterer Zähler am selben Bus wird allein durch neue Tabelleneinträge in der Konfiguration ergänzt, erfordert aber ein erneutes Aufspielen der Firmware. Je Register sendet die Klasse eine synchrone Anfrage und wartet höchstens \SI{1}{\second} auf die Antwort.
 
 Beim Dekodieren werden die beiden 16-bit-Wörter je nach Wortreihenfolge zu einem 32-bit-Wert zusammengesetzt. Die Umdeutung der Bitfolge in eine Gleitkommazahl erfolgt mit \texttt{memcpy}, der standardkonformen Art, ein Bitmuster als anderen Typ zu lesen. Gerechnet wird in \texttt{double}: Ein \texttt{float} besitzt nur 24~bit Mantisse \cite{IEEE754}, sodass ganzzahlige Zählerstände über $2^{24}$, etwa eine Energie in Wattstunden, gerundet würden. Ungültige Rohwerte wie NaN oder Unendlich werden verworfen.
 
 \section{Fehlerbehandlung und Watchdog}\label{sec:6.6}
 
-Antwortet ein Zähler nicht, würde jede weitere Anfrage an ihn die volle Wartezeit kosten. Die Klasse merkt sich deshalb im laufenden Zyklus, welcher Zähler nicht erreichbar ist, und überspringt dessen übrige Register. Als nicht erreichbar gelten eine Zeitüberschreitung und die Gateway-Fehler 0A und 0B; eine Exception wegen einer ungültigen Registeradresse betrifft dagegen nur das einzelne Register. Ein ausgefallener Zähler kostet so höchstens einmal die Wartezeit je Zyklus und wird im nächsten Zyklus erneut versucht. Ein ausgefallener Fühler verlängert den Zyklus nicht, weil die Wandlung für alle Fühler eines Busses gleichzeitig läuft.
+Antwortet ein Zähler nicht, würde jede weitere Anfrage an ihn die volle Wartezeit kosten. Die Klasse merkt sich deshalb im laufenden Zyklus, welcher Zähler nicht erreichbar ist, und überspringt dessen übrige Register. Als nicht erreichbar gelten eine Zeitüberschreitung und die Gateway-Fehler 0A und 0B; eine Exception wegen einer ungültigen Registeradresse betrifft dagegen nur das einzelne Register. Ein ausgefallener Zähler kostet so höchstens einmal die Wartezeit je Zyklus. Ein ausgefallener Fühler verlängert den Zyklus nicht, weil die Wandlung für alle Fühler eines Busses gleichzeitig läuft.
 
 Als letzte Rückfallebene überwacht der Task-Watchdog von ESP-IDF die Hauptschleife mit einer Zeitschranke von \SI{60}{\second} \cite{ESPIDF}. Er wird in jedem Schleifendurchlauf und vor jeder Modbus-Anfrage zurückgesetzt, da jede Anfrage bis zur Wartezeit blockieren kann. Beim Start gibt die Firmware den Grund des letzten Neustarts aus, sodass sich im Dauerbetrieb Spannungsausfall, Watchdog und Absturz unterscheiden lassen.
 
 \section{Qualitätssicherung durch Code-Review}\label{sec:6.7}
 
-Ab Version~0.2 wurde der Code bei jeder Version systematisch durchgesehen. Tabelle~\ref{tab:6.1} zeigt die gefundenen Fehler, die alle vor dem ersten Einsatz am Aufbau behoben wurden.
+Ab Version~0.2 wurde jede Version übersetzt und systematisch durchgesehen. Tabelle~\ref{tab:6.1} zeigt die dabei gefundenen Fehler; alle wurden vor dem ersten Einsatz behoben.
 
 \begingroup\small
 \begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash\hsize=1.1\hsize}X >{\raggedright\arraybackslash\hsize=1.1\hsize}X >{\raggedright\arraybackslash\hsize=0.8\hsize}X}
-\caption{Im Code-Review gefundene Fehler} \label{tab:6.1}\\
+\caption{Bei Übersetzung und Code-Review gefundene Fehler} \label{tab:6.1}\\
 \toprule
 \textbf{Fehler} & \textbf{Auswirkung} & \textbf{Behebung} \\
 \midrule
@@ -107,8 +107,8 @@ Ab Version~0.2 wurde der Code bei jeder Version systematisch durchgesehen. Tabel
 \bottomrule
 \endlastfoot
 OneWire 2.3.8 kompiliert nicht für den ESP32-P4 & kein Build & Wechsel zu OneWireNg \\
-jeder Wert von \SI{85}{\celsius} als Einschaltwert verworfen & echte Vorlauftemperaturen gehen verloren & Regel mit Vorwert \\
-32-bit-Ganzzahlregister als \texttt{float} gespeichert & Rundung großer Zählerstände & Rechnung in \texttt{double} \\
-Auflösung nur je Sensor, nicht global gesetzt & Wartezeit evtl. \SI{94}{\milli\second} statt \SI{750}{\milli\second}, unvollständige Wandlung & globale Auflösung setzen \\
+jeder Wert von \SI{85}{\celsius} verworfen & echte Vorlaufwerte verloren & Regel mit Vorwert \\
+32-bit-Ganzzahl als \texttt{float} & große Zählerstände gerundet & Rechnung in \texttt{double} \\
+Auflösung nur je Sensor gesetzt & ggf. nur \SI{94}{\milli\second} Wartezeit, Wandlung unvollständig & globale Auflösung \\
 \end{xltabular}
 \endgroup

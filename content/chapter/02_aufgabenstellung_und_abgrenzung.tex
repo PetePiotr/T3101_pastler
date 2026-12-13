@@ -23,18 +23,18 @@ Der erforderliche Aufbau auf der 230-V-Seite (inkl. Modbus-LAN-Gateway) und die 
 Ziel der Arbeit ist ein funktionsfähiger Prototyp, der die verschiedenen Messdaten zuverlässig erfasst, über das Internet überträgt und zur späteren Auswertung dauerhaft in einer Datenbank speichert und visualisiert.
 \end{spacing}\end{quote}
 
-\enquote{Zuverlässig} und \enquote{dauerhaft} sind als prüfbare Anforderungen zu verstehen: Das System muss Ausfälle von Fühlern, Zählern und Netz erkennen und unbeaufsichtigt weiterlaufen. Eine verbindliche Anzahl und Lage der Messstellen wurde im Projektverlauf nicht festgelegt. Die Firmware ist daher für eine variable Fühlerzahl ausgelegt; im Versuchsaufbau wurden bis zu neun Fühler gleichzeitig betrieben (Abschnitt~\ref{sec:8.4}). Aus gas\_logger übernimmt die Arbeit das Push-Prinzip und die Trennung von Erfassung und Auswertung. \offen{gas\_logger.zip sichten und kurz beschreiben: Hardware, Datenformat, Authentifizierung, Datenbank}
+\enquote{Zuverlässig} und \enquote{dauerhaft} sind als prüfbare Anforderungen zu verstehen: Das System muss Ausfälle von Fühlern, Zählern und Netz erkennen und unbeaufsichtigt weiterlaufen. Die Aufgabenstellung nennt mindestens zwölf Fühler; welche Messstellen tatsächlich erfasst werden, wurde im Projektverlauf aber nicht festgelegt. Die Firmware ist daher für bis zu 64 Fühler ausgelegt (Abschnitt~\ref{sec:5.2}), im Versuchsaufbau liefen bis zu neun gleichzeitig (Abschnitt~\ref{sec:8.4}). \offen{begründen, warum nicht mit zwölf Fühlern getestet wurde} Aus gas\_logger übernimmt die Arbeit das Push-Prinzip und die Trennung von Erfassung und Auswertung. \offen{gas\_logger.zip sichten und kurz beschreiben: Hardware, Datenformat, Authentifizierung, Datenbank}
 
 \section{Veränderung des Rahmens}\label{sec:2.2}
 
-Ursprünglich sah der Projektplan vom 12.10.2026 einen eigenen PHP-Endpunkt mit MySQL-Datenbank nach dem Vorbild von gas\_logger vor. Kurz darauf war stattdessen eine Python-Schnittstelle im Gespräch, die eine andere Person entwickeln sollte. Dafür entstanden ein eigenes Datenmodell und ein Test-Empfänger (Abschnitt~\ref{sec:7.4}). Am 16.10.2026 legte der Betreuer fest, dass drei Studienarbeiten (Pfenning, Wagner, Pastler) eine gemeinsame Plattform mit klar abgegrenzten Beiträgen nutzen. Diese Plattform, der Energielogger von Martin Pfenning, ist eine Laravel-Anwendung mit MySQL-Datenbank bei einem kommerziellen Webhoster. Seit dem 04.11.2026 stehen ihre Geräteschnittstelle in Version~1, ein ESPHome-Package für die Übertragung und ein Test-Client zur Verfügung \cite{PfenningREADME, PfenningPackage}.
+Ursprünglich sah der Projektplan vom 12.10.2026 einen eigenen PHP-Endpunkt mit MySQL-Datenbank nach dem Vorbild von gas\_logger vor. Danach war kurzzeitig eine Python-Schnittstelle einer anderen Person vorgesehen, für die ein eigenes Datenmodell und ein Test-Empfänger entstanden (Abschnitt~\ref{sec:7.4}). Am 16.10.2026 legte der Betreuer fest, dass drei Studienarbeiten (Pfenning, Wagner, Pastler) eine gemeinsame Plattform mit klar abgegrenzten Beiträgen nutzen. Diese Plattform, der Energielogger von Martin Pfenning, ist eine Laravel-Anwendung mit MySQL-Datenbank bei einem kommerziellen Webhoster. Seit dem 04.11.2026 stehen ihre Geräteschnittstelle in Version~1, ein ESPHome-Package für die Übertragung und ein Test-Client zur Verfügung \cite{PfenningREADME, PfenningPackage}.
 
 \section{Eigenleistung und Fremdleistung}\label{sec:2.3}
 
-Damit die drei Arbeiten trotz gemeinsamer Plattform getrennt bewertbar bleiben, hält die Schnittstellenbeschreibung eine Aufteilung der Beiträge fest \cite[Anhang A.7]{PfenningREADME}. Tabelle~\ref{tab:2.1} fasst sie für diese Arbeit zusammen.
+Damit die drei Arbeiten trotz gemeinsamer Plattform getrennt bewertbar bleiben, hält die Schnittstellenbeschreibung eine Aufteilung der Beiträge fest \cite[Anhang A.7]{PfenningREADME}, die Tabelle~\ref{tab:2.1} für diese Arbeit zusammenfasst.
 
-\begingroup\small
-\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash\hsize=0.8\hsize}X >{\raggedright\arraybackslash\hsize=1.2\hsize}X}
+\begingroup\footnotesize
+\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash\hsize=1.0\hsize}X >{\raggedright\arraybackslash\hsize=1.0\hsize}X}
 \caption{Abgrenzung der Beiträge} \label{tab:2.1}\\
 \toprule
 \textbf{Eigenleistung} & \textbf{Fremdleistung bzw. bereitgestellt} \\
@@ -48,7 +48,6 @@ Damit die drei Arbeiten trotz gemeinsamer Plattform getrennt bewertbar bleiben, 
 \endlastfoot
 Busaufteilung, Verdrahtung und Pinbelegung der Messtechnik & Auswahl und Bereitstellung der Hardware (Board, Fühler, Zähler, RS485-Wandler, Gateway) sowie Aufbau der 230-V-Seite: Betreuer \\
 Firmware zur Erfassung, Plausibilitätsprüfung, Dekodierung und Fehlerbehandlung & Serverplattform, Geräteschnittstelle Version~1, ESPHome-Package und Test-Client: M.~Pfenning \\
-Beschreibung der Messpunkte gegenüber der Plattform, Anbindung des Geräts & Bibliotheken für 1-Wire und Modbus (Abschnitt~\ref{sec:6.1}) \\
-Inbetriebnahme, Tests und Darstellung der Temperatur- und Stromverläufe & \\
+Beschreibung der Messpunkte, Anbindung des Geräts an die Plattform, Inbetriebnahme, Tests und Darstellung der Verläufe & Bibliotheken für 1-Wire und Modbus (Abschnitt~\ref{sec:6.1}) \\
 \end{xltabular}
 \endgroup

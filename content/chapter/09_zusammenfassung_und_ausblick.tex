@@ -6,11 +6,11 @@
 
 Ziel der Arbeit war ein netzwerkfähiges Datenerfassungssystem, das die Temperaturen einer Heizungsanlage und die Werte eines Modbus-Stromzählers zuverlässig erfasst, über das Internet überträgt und darstellt. Aus dem Projekt gas\_logger wurde das Push-Prinzip übernommen, durch das das Gerät auch hinter einem LTE-Router ohne öffentliche IP-Adresse arbeitet.
 
-Auf Basis der bereitgestellten Hardware wurden die Verdrahtung mit zwei 1-Wire-Bussen und einem galvanisch getrennten RS485-Wandler ausgelegt und eine objektorientierte Firmware entwickelt. Sie verwaltet eine variable Zahl von Fühlern, enthält einen driftfreien Messzyklus, eine Plausibilitätsprüfung mit einer eigenen Regel für den Einschaltwert von \SI{85}{\celsius}, eine verlustfreie Dekodierung der Zählerregister, das Überspringen nicht erreichbarer Zähler und einen Watchdog. Ein Code-Review deckte vier Fehler vor dem ersten Einsatz auf. Unit-Tests und eine Host-Simulation belegen die Logik auch in Grenzfällen. Am Versuchsaufbau wurde das System mit bis zu neun Fühlern betrieben. \offen{Kernergebnisse von Inbetriebnahme, Dauertest und Visualisierung in zwei bis drei Sätzen}
+Auf Basis der bereitgestellten Hardware wurden die Verdrahtung mit zwei 1-Wire-Bussen und einem galvanisch getrennten RS485-Wandler ausgelegt und eine objektorientierte Firmware entwickelt. Sie verwaltet eine variable Zahl von Fühlern, enthält einen driftfreien Messzyklus, eine Plausibilitätsprüfung mit einer eigenen Regel für den Einschaltwert von \SI{85}{\celsius}, eine verlustfreie Dekodierung der Zählerregister, das Überspringen nicht erreichbarer Zähler und einen Watchdog. Übersetzung und Code-Review deckten vier Fehler vor dem ersten Einsatz auf. Unit-Tests und eine Host-Simulation belegen die Logik auch in Grenzfällen. Am Versuchsaufbau wurde das System mit bis zu neun Fühlern betrieben. \offen{Kernergebnisse von Inbetriebnahme, Dauertest und Visualisierung in zwei bis drei Sätzen}
 
 \section{Grenzen}\label{sec:9.2}
 
-Die Aussagekraft des Praxistests ist auf einen Aufbau und den Testzeitraum begrenzt. Eine Kalibrierung gegen ein Referenzthermometer wurde nicht durchgeführt. Neue oder getauschte Fühler erkennt die Firmware erst nach einem Neustart.
+Die Aussagekraft des Praxistests ist auf einen Aufbau und den Testzeitraum begrenzt. Eine Kalibrierung gegen ein Referenzthermometer wurde nicht durchgeführt. Neue oder getauschte Fühler erkennt die Firmware erst nach einem Neustart. Die beschriebene Version~0.6 gibt die Messwerte zudem nur über die serielle Schnittstelle aus und puffert sie nicht; Übertragung und Warteschlange hängen von der Entscheidung zwischen Option~A und B ab (Abschnitt~\ref{sec:4.4}).
 
 \section{Ausblick}\label{sec:9.3}
 

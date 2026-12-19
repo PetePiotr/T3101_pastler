@@ -6,47 +6,49 @@ Die Komponenten wurden vom Betreuer ausgewählt und bereitgestellt. Dieses Kapit
 
 \section{Mikrocontroller-Board}\label{sec:5.1}
 
-Als Rechner dient das Board Waveshare ESP32-P4-WIFI6-POE-ETH. Der ESP32-P4 ist ein Zweikern-RISC-V-Prozessor ohne eigenes Funkmodul \cite{ESP32P4}; das Board ergänzt ihn um \SI{32}{\mega\byte} PSRAM, \SI{32}{\mega\byte} Flash, einen Ethernet-Anschluss mit dem PHY-Baustein IP101 und Power over Ethernet. WLAN stellt ein zusätzlicher ESP32-C6 bereit \cite{WaveshareP4}. Für den Einsatz im Technikraum ist vor allem der kabelgebundene Anschluss von Vorteil, weil der WLAN-Empfang in Kellerräumen oft schwach ist und PoE Versorgung und Daten über ein einziges Kabel führt. Das Projekt nutzt deshalb ausschließlich Ethernet.
+Als Rechner dient das Board Waveshare ESP32-P4-WIFI6-POE-ETH. Der ESP32-P4 ist ein Zweikern-RISC-V-Prozessor mit bis zu \SI{400}{\mega\hertz}, der kein eigenes Funkmodul besitzt \cite[S.~3]{ESP32P4}. Das Board ergänzt ihn um \SI{32}{\mega\byte} PSRAM, \SI{32}{\mega\byte} Flash, einen Ethernet-Anschluss mit dem PHY-Baustein IP101 und Power over Ethernet. WLAN stellt ein zusätzlicher ESP32-C6 bereit, der über SDIO angebunden ist \cite{WaveshareP4}. Auf dem verwendeten Board sitzt ein Chip der Revision~v3.2, ausgelesen mit dem Werkzeug esptool. Die Revision muss beim Übersetzen angegeben werden, weil Chips vor Revision~3.0 eine eigene Board-Definition brauchen.
 
-Einige GPIOs sind auf dem Board fest belegt, unter anderem durch Ethernet (GPIO 28--35 und 49--52), SD-Karte, Audio und I\textsuperscript{2}C \cite{WaveshareP4}. Für die eigenen Anschlüsse wurden nur Pins verwendet, die laut Herstellerdokumentation frei sind (Tabelle~\ref{tab:5.2}). \offen{Chip-Revision mit esptool ablesen und eintragen}
+Für den Einsatz im Technikraum ist der kabelgebundene Anschluss von Vorteil, weil der WLAN-Empfang in Kellerräumen oft schwach ist und PoE Versorgung und Daten über ein einziges Kabel führt. Das Gerät nutzt deshalb vorrangig Ethernet. WLAN dient nur als Rückfallebene: Fehlt die Ethernet-Verbindung länger als \SI{10}{\second}, verbindet sich die Firmware über den ESP32-C6 mit einem WLAN und trennt diese Verbindung wieder, sobald Ethernet zurück ist.
+
+Einige GPIOs sind auf dem Board fest belegt, unter anderem durch Ethernet, die SDIO-Verbindung zum ESP32-C6, SD-Karte, Audio und I\textsuperscript{2}C \cite{WaveshareP4}. Für die eigenen Anschlüsse wurden nur Pins verwendet, die frei auf der Stiftleiste liegen (Tabelle~\ref{tab:5.2}).
 
 \section{Temperaturfühler}\label{sec:5.2}
 
 Eingesetzt werden DS18B20 in wasserdichter Ausführung mit Edelstahlhülse und angegossenem Kabel. Die Fühler werden auf zwei 1-Wire-Busse verteilt. Dadurch sinken Leitungslänge und kapazitive Last je Bus, ein Kabelschaden legt nur einen Teil der Messstellen lahm, und die Busse lassen sich räumlich zuordnen, etwa einer dem Wärmeerzeuger und einer den Heizkreisen und Speichern. Die Firmware unterstützt bis zu vier Busse mit je 16 Fühlern, sodass die Zahl der Messstellen ohne Programmänderung angepasst werden kann.
 
-Jeder Bus führt drei Adern: \SI{3,3}{\volt}, Daten und Masse. Zwischen Datenleitung und \SI{3,3}{\volt} liegt je Bus ein Pull-up-Widerstand von \SI{4,7}{\kilo\ohm} nahe am Mikrocontroller. Den Empfehlungen des Herstellers folgend werden eine Linientopologie mit kurzen Stichleitungen, externe statt parasitärer Versorgung und paarweise verdrilltes Kabel vorgesehen \cite{AN148}. Damit der Fühler die Temperatur des Mediums und nicht die der Raumluft misst, wird er mit Wärmeleitpaste am blanken Rohr befestigt und mit der Rohrisolierung überdeckt. \offen{tatsächliche Messstellen, Leitungslängen und Foto der Montage}
+Jeder Bus führt drei Adern: \SI{3,3}{\volt}, Daten und Masse. Zwischen Datenleitung und \SI{3,3}{\volt} liegt je Bus ein Pull-up-Widerstand von \SI{4,7}{\kilo\ohm} nahe am Mikrocontroller. Den Empfehlungen des Herstellers folgend werden eine Linientopologie mit kurzen Stichleitungen, externe statt parasitärer Versorgung und paarweise verdrilltes Kabel vorgesehen \cite{AN148}. Damit der Fühler die Temperatur des Mediums und nicht die der Raumluft misst, wird er mit Wärmeleitpaste am blanken Rohr befestigt und mit der Rohrisolierung überdeckt. Weil die Messstellen an der Anlage noch nicht festgelegt sind (Abschnitt~\ref{sec:2.1}), lief der Prototyp bisher in einem Versuchsaufbau und nicht an der Heizungsanlage; die beschriebene Montage ist die für den Einsatz vorgesehene.
 
 \section{Energiezähler und RS485-Wandler}\label{sec:5.3}
 
-Der Eastron SDM230-Modbus ist ein einphasiger Hutschienenzähler, der auf der 230-V-Seite in den zu messenden Stromkreis geschaltet ist. Diesen Aufbau stellt der Betreuer; Arbeiten auf der 230-V-Seite gehören nicht zu dieser Arbeit. Nach Datenblatt erfüllt der Zähler für die Wirkenergie Klasse~1 nach IEC~62053-21, kommuniziert über die Klemmen A, B und GND mit Modbus RTU und ist ab Werk auf Adresse~1, \SI{9600}{Baud}, keine Parität und ein Stoppbit eingestellt \cite{SDM230}. Die Dokumentation der ESPHome-Komponente nennt dagegen \SI{2400}{Baud} als Vorgabe \cite{ESPHomeSDM}; maßgeblich ist die Einstellung, die das Gerät im Setup-Menü anzeigt. \offen{abgelesene Baudrate eintragen}
+Der Eastron SDM230-Modbus ist ein einphasiger Hutschienenzähler, der auf der 230-V-Seite in den zu messenden Stromkreis geschaltet ist. Diesen Aufbau stellt der Betreuer; Arbeiten auf der 230-V-Seite gehören nicht zu dieser Arbeit. Nach Herstellerangabe erfüllt der Zähler für die Wirkenergie Klasse~1 nach IEC~62053-21 und kommuniziert über die Klemmen A, B und GND mit Modbus RTU \cite[Abschn.~3.2, 6]{SDM230}. Ab Werk ist er auf Adresse~1 ohne Parität eingestellt \cite[Abschn.~1.3]{EastronProtocol}. Bei der Baudrate widersprechen sich die Unterlagen des Herstellers: Die Protokollbeschreibung nennt \SI{9600}{Baud} \cite[Abschn.~1.3]{EastronProtocol}, die Bedienungsanleitung \SI{2400}{Baud} \cite[Abschn.~2.4]{SDM230}. Maßgeblich ist die Einstellung, die das Gerät im Setup-Menü anzeigt. Die Firmware kann die Baudrate deshalb beim Start selbst ermitteln (Abschnitt~\ref{sec:6.5}); in der Konfiguration des Prototyps ist \SI{9600}{Baud} eingetragen.
 
-Die Messwerte liegen in Input-Registern als 32-bit-Gleitkommazahlen mit dem höherwertigen Wort zuerst. Tabelle~\ref{tab:5.1} zeigt die verwendeten Register; die Adressen wurden mit einer veröffentlichten Registerliste abgeglichen \cite{UbidotsSDM230}. In Herstellerunterlagen sind Input-Register häufig 1-basiert mit dem Präfix~3 angegeben (30001 für 0x0000), während im Telegramm die 0-basierte Adresse steht.
+Die Messwerte liegen in Input-Registern als 32-bit-Gleitkommazahlen nach IEEE~754 mit dem höherwertigen Wort zuerst \cite[Abschn.~1.1--1.2]{EastronProtocol}. Tabelle~\ref{tab:5.1} zeigt die Register, die für das Projekt in Frage kommen. Die ersten vier liest die Firmware im Prototyp aus, die beiden übrigen sind in der Konfiguration vorbereitet. In Herstellerunterlagen sind Input-Register häufig 1-basiert mit dem Präfix~3 angegeben (30001 für 0x0000), während im Telegramm die 0-basierte Adresse steht.
 
 \begingroup\small
-\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash}X l l}
-\caption{Verwendete Input-Register des SDM230} \label{tab:5.1}\\
+\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash}X l l l}
+\caption[Input-Register des SDM230]{Input-Register des SDM230 nach \cite[Abschn.~1.2]{EastronProtocol}} \label{tab:5.1}\\
 \toprule
-\textbf{Messgröße} & \textbf{Register} & \textbf{Einheit} \\
+\textbf{Messgröße} & \textbf{Register} & \textbf{Einheit} & \textbf{im Prototyp} \\
 \midrule
 \endfirsthead
 \toprule
-\textbf{Messgröße} & \textbf{Register} & \textbf{Einheit} \\
+\textbf{Messgröße} & \textbf{Register} & \textbf{Einheit} & \textbf{im Prototyp} \\
 \midrule
 \endhead
 \bottomrule
 \endlastfoot
-Spannung & 0x0000 & V \\
-Strom & 0x0006 & A \\
-Wirkleistung & 0x000C & W \\
-Frequenz & 0x0046 & Hz \\
-Wirkenergie Bezug (Zählerstand) & 0x0048 & kWh \\
-Wirkenergie Einspeisung (Zählerstand) & 0x004A & kWh \\
+Spannung & 0x0000 & V & gelesen \\
+Strom & 0x0006 & A & gelesen \\
+Wirkleistung & 0x000C & W & gelesen \\
+Wirkenergie Bezug (Zählerstand) & 0x0048 & kWh & gelesen \\
+Wirkenergie Einspeisung (Zählerstand) & 0x004A & kWh & vorbereitet \\
+Frequenz & 0x0046 & Hz & vorbereitet \\
 \end{xltabular}
 \endgroup
 
-Zwischen dem 3,3-V-UART des Mikrocontrollers und dem RS485-Bus sitzt ein Wandler vom Typ Waveshare TTL TO RS485 (C). Er ist galvanisch getrennt, besitzt Schutzdioden und einen zuschaltbaren Abschlusswiderstand und schaltet die Senderichtung selbsttätig um \cite{WaveshareRS485}. Die Firmware braucht deshalb kein Steuersignal für die Richtung. Die Trennung verhindert, dass Potenzialunterschiede zwischen Zählerschrank und Technikraum auf den Mikrocontroller durchschlagen. A und B des Wandlers werden über ein verdrilltes Paar mit den Klemmen 5 und 6 des Zählers verbunden, die Bezugsmasse mit Klemme~7. Typische Fehler bei der Inbetriebnahme sind vertauschte Adern A und B, vertauschte Leitungen TX und RX sowie eine abweichende Baudrate oder Adresse; in allen Fällen bleibt die Antwort aus und der Client meldet eine Zeitüberschreitung.
+Zwischen dem 3,3-V-UART des Mikrocontrollers und dem RS485-Bus sitzt ein Wandler vom Typ Waveshare TTL TO RS485 (C). Er ist galvanisch getrennt, besitzt TVS-Dioden gegen Überspannungen und einen zuschaltbaren Abschlusswiderstand von \SI{120}{\ohm} \cite{WaveshareRS485}. Nach außen führt er nur VCC, GND, TXD und RXD; die Senderichtung schaltet er selbst um, sodass die Firmware kein Steuersignal dafür braucht. Die Trennung verhindert, dass Potenzialunterschiede zwischen Zählerschrank und Technikraum auf den Mikrocontroller durchschlagen. A und B des Wandlers werden über ein verdrilltes Paar mit den Klemmen 5 und 6 des Zählers verbunden, die Bezugsmasse mit Klemme~7. Typische Fehler bei der Inbetriebnahme sind vertauschte Adern A und B, vertauschte Leitungen TX und RX sowie eine abweichende Baudrate oder Adresse; in allen Fällen bleibt die Antwort aus und der Client meldet eine Zeitüberschreitung.
 
-Alternativ kann der Zähler über das bereitgestellte Modbus-LAN-Gateway angesprochen werden. Der Wandler entfällt dann; der Mikrocontroller erreicht das Gateway über dessen IP-Adresse auf Port~502. \offen{Modell und Konfiguration des Gateways, falls genutzt}
+Alternativ kann der Zähler über das bereitgestellte Modbus-LAN-Gateway angesprochen werden. Der Wandler entfällt dann; der Mikrocontroller erreicht das Gateway über dessen IP-Adresse auf Port~502, und die Unit-ID wählt den Zähler am RS485-Bus aus.
 
 \section{Versorgung, Pinbelegung und Schaltplan}\label{sec:5.4}
 
@@ -69,21 +71,15 @@ Das Board wird per PoE oder über USB-C mit \SI{5}{\volt} versorgt; Fühler und 
 1-Wire Bus B & 21 & Pull-up \SI{4,7}{\kilo\ohm} \\
 UART1 TX zum Wandler (RXD) & 22 & \\
 UART1 RX vom Wandler (TXD) & 23 & \\
-Ethernet (IP101, RMII) & 28--35, 49--52 & durch das Board belegt \\
+WLAN-Koprozessor ESP32-C6 (SDIO) & 14--19, 54 & durch das Board belegt \\
+Ethernet (IP101, RMII) & 28--31, 34, 35, 49--52 & durch das Board belegt \\
+Serielle Konsole (UART0) & 37, 38 & nicht für RS485 nutzbar \\
 \end{xltabular}
 \endgroup
-\offen{GPIO 20--23 gegen das Pinout der Stiftleiste prüfen}
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.85\textwidth]{plakat/01_schaltplan}
 \caption[Schaltplan]{Schaltplan mit zwei 1-Wire-Bussen, SDM230 über galvanisch getrennten RS485-Wandler und Ethernet mit PoE. Die Zahl der Fühler je Bus ist beispielhaft.}
 \label{fig:6}
-\end{figure}
-
-\begin{figure}[htbp]
-\centering
-\platzhalter{Foto des Versuchsaufbaus einfügen}
-\caption{Versuchsaufbau.}
-\label{fig:7}
 \end{figure}

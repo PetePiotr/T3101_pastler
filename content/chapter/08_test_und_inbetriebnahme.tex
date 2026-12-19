@@ -4,58 +4,63 @@
 
 \section{Teststrategie}\label{sec:8.1}
 
-Die Prüfung erfolgte in vier aufeinander aufbauenden Stufen. Zuerst wurde statisch geprüft, ob der Code für das Zielsystem fehler- und warnungsfrei kompiliert. Danach wurde die Logik ohne Hardware mit Unit-Tests und einer Simulation auf dem PC geprüft. Am Versuchsaufbau folgten die Inbetriebnahme von Fühlern, Zähler und Netz und schließlich ein Dauertest. Die ersten beiden Stufen zeigen, dass der Code richtig rechnet; dass das Gerät im Feld funktioniert, belegen erst die beiden letzten. Werte aus der Simulation sind im Folgenden ausdrücklich als solche gekennzeichnet.
+Die Prüfung ist in vier aufeinander aufbauende Stufen gegliedert. Zuerst wird statisch geprüft, ob der Code für das Zielsystem fehlerfrei kompiliert. Danach wird die Logik ohne Hardware mit Unit-Tests und einer Simulation auf dem PC geprüft. Am Versuchsaufbau folgt die schrittweise Inbetriebnahme von Fühlern, Zähler, Netz und Plattform. Den Abschluss bildet ein Dauertest, der den unbeaufsichtigten Betrieb über Wochen belegen soll. Die ersten beiden Stufen zeigen, dass der Code richtig rechnet und auf Fehler wie vorgesehen reagiert. Ob das Gerät unter realen Bedingungen funktioniert, zeigen erst die beiden letzten. Werte aus der Simulation sind im Folgenden ausdrücklich als solche gekennzeichnet.
 
 \section{Verifikation ohne Hardware}\label{sec:8.2}
 
-Die Firmware~0.6 kompiliert mit \texttt{arduino-cli}, Core~3.2.0 und der Option \texttt{-Wall} ohne Fehler und ohne Warnungen im eigenen Code und belegt \SI{27}{\percent} des Flash-Speichers. Die Versionen mit vollständigem Netzwerk- und TLS-Stapel belegten \SI{62}{\percent}, sodass für einen eigenen Client ausreichend Platz bleibt.
+Die Firmware~0.6 kompiliert mit \texttt{arduino-cli}, Core~3.2.0 und der Option \texttt{-Wall} ohne Fehler und ohne Warnungen im eigenen Code und belegt \SI{27}{\percent} des Flash-Speichers. Die Versionen mit vollständigem Netzwerk- und TLS-Stapel belegten \SI{62}{\percent}. Der heutige Stand wird mit PlatformIO übersetzt (Abschnitt~\ref{sec:6.1}) und lief am Versuchsaufbau (Abschnitt~\ref{sec:8.4}).
 
 Die statischen Hilfsfunktionen wurden auf dem PC mit gezielten Testfällen geprüft. Für die Dekodierung waren das Gleitkommawerte in beiden Wortreihenfolgen, negative 32-bit-Ganzzahlen, vorzeichenlose Werte über $2^{24}$, die exakt bleiben müssen, sowie NaN und Unendlich, die verworfen werden müssen. Die Plausibilitätsregel wurde mit \SI{-127}{\celsius}, Werten außerhalb des Fensters und mit \SI{85}{\celsius} ohne Vorwert, nach \SI{84,5}{\celsius} und nach \SI{40}{\celsius} geprüft. Alle Tests liefen fehlerfrei.
 
 Für das Zusammenspiel wurden die unveränderten Klassen der Firmware auf dem PC gegen einen nachgebildeten 1-Wire-Bus und einen nachgebildeten Modbus-Client übersetzt. Möglich ist das, weil keine Klasse globale Einstellungen liest (Abschnitt~\ref{sec:6.2}). Über mehrere simulierte Zyklen verhielt sich die 85-°C-Regel wie spezifiziert, ein Sensor mit fehlerhafter ROM-Prüfsumme wurde beim Start aussortiert, und ein nicht antwortender zweiter Zähler wurde nach der ersten Zeitüberschreitung übersprungen, sodass statt 15 nur 12 Anfragen gesendet wurden. Die simulierte Zyklusdauer betrug in diesem Fall \SI{2,5}{\second}.
 
-\section{Ende-zu-Ende-Test der Vorarbeit}\label{sec:8.3}
+Mit dem Umstieg auf PlatformIO kam eine eigene Testumgebung hinzu, die mit dem Test-Framework Unity direkt auf dem PC läuft \cite{PlatformIO, Unity}. Sie übersetzt die Klassen der Firmware zusammen mit den echten Bibliotheken DallasTemperature und ArduinoJson und ersetzt nur die Umgebung durch eine Nachbildung: die DS18B20 auf Byte-Ebene mit ROM-Suche, Prüfsumme, Wandlungszeit und Einschaltwert, ein Modbus-TCP-Gateway mit Zählern, Ausnahmen und Zeitüberschreitungen sowie Netzereignisse, Zeitsynchronisation, HTTP, Watchdog und den Millisekundenzähler \cite{Templogger}. Weil auch die Uhr simuliert ist, läuft eine Stunde Dauerbetrieb in Sekundenbruchteilen. Die 61 Testfälle in fünf Gruppen decken unter anderem zwölf Fühler an zwei Bussen, Bitfehler und Abbrüche bei der ROM-Suche, einen kurzgeschlossenen Bus, stumme Zähler, ein ausgefallenes Gateway, den Wechsel auf WLAN und den Überlauf des Millisekundenzählers ab. Nicht nachgebildet sind das Zeitverhalten am echten 1-Wire-Bus, Leitungslängen, die RTU-Strecke zum Zähler, TLS, reale Netzlatenzen und die Nebenläufigkeit unter FreeRTOS. Diese Punkte lassen sich nur am Gerät prüfen.
 
-Mit Version~0.4 wurde der Weg vom Gerät bis zur Datenbank simuliert. Das von der Firmware erzeugte JSON wurde an den Test-Empfänger gesendet, angenommen und korrekt gespeichert. Diese Prüfung bezieht sich auf die frühere eigene Schnittstelle. Für die Energielogger-Schnittstelle steht der Test-Client von Pfenning zur Verfügung, mit dem Anmeldung und signierter Upload ohne Hardware geprüft werden können \cite{PfenningPackage}. \offen{Ergebnis des Tests gegen den Energielogger, falls durchgeführt}
+Die Testumgebung entstand vor der Umstellung auf die Energielogger-Schnittstelle. Die Systemtests prüfen die gesendeten Daten noch gegen die frühere eigene Schnittstelle, und die Tests der Temperaturklasse rufen eine Methode auf, die im aktuellen Stand entfallen ist. Für den hier beschriebenen Stand sind sie deshalb kein Nachweis. Bevor sie wieder als Regressionstests dienen können, müssen sie an die neue Schnittstelle angepasst werden.
+
+\section{Prüfung der Übertragung}\label{sec:8.3}
+
+Mit Version~0.4 wurde der Weg vom Gerät bis zur Datenbank erstmals vollständig durchlaufen. Das von der Firmware erzeugte JSON wurde an den Test-Empfänger aus Abschnitt~\ref{sec:7.4} gesendet, angenommen und korrekt gespeichert. Diese Prüfung bezieht sich auf die frühere eigene Schnittstelle.
+
+Für die Energielogger-Schnittstelle stellt Pfenning einen Test-Client bereit, mit dem sich Anmeldung und signierter Upload ohne Hardware nachvollziehen lassen \cite[Anhang~B]{PfenningREADME}. Der eigene Client wurde darüber hinaus direkt an der Plattform erprobt: Das Gerät meldete sich an, wurde im Portal eingerichtet und übertrug anschließend seine Messwerte (Abschnitt~\ref{sec:8.4}). Damit sind auch Signatur und Zeitstempel bestätigt, denn der Server nimmt einen Upload nur mit gültiger Signatur und höchstens \SI{300}{\second} Abweichung von seiner eigenen Uhr an \cite[Anhang~A.2, A.5]{PfenningREADME}. Für Prüfungen ohne angeschlossene Sensorik kann die Firmware statt der echten Messquellen die Testquellen aus Abschnitt~\ref{sec:6.2} verwenden. So lässt sich die Übertragung auch unabhängig vom Versuchsaufbau prüfen.
 
 \section{Inbetriebnahme am Versuchsaufbau}\label{sec:8.4}
 
-Die Inbetriebnahme ging vom Einfachen zum Komplexen, damit sich Fehler eindeutig zuordnen lassen: zuerst das Board allein, dann ein einzelner Fühler, danach mehrere Fühler auf beiden Bussen, anschließend der Zähler mit einem eigenen Test-Sketch, der bei einer Zeitüberschreitung eine Prüfliste der typischen Verdrahtungsfehler ausgibt, und zuletzt die Anbindung an Netz und Plattform. Der umfangreichste Test lief mit neun DS18B20 gleichzeitig. \offen{Ablauf und Beobachtungen je Schritt, Aufteilung der neun Fühler auf die Busse}
+Die Inbetriebnahme ging vom Einfachen zum Komplexen, damit sich Fehler eindeutig zuordnen lassen: zuerst das Board allein mit Netzwerk und Zeitsynchronisation, dann ein einzelner Fühler, danach mehrere Fühler auf beiden Bussen, anschließend der Zähler und zuletzt die Anmeldung an der Plattform. Für den Zähler entstand zunächst ein eigener Test-Sketch, der bei ausbleibender Antwort eine Prüfliste der typischen Verdrahtungsfehler ausgibt. Diese Prüfliste ist inzwischen Teil der Firmware (Abschnitt~\ref{sec:6.5}).
 
-Um systematische Abweichungen zu erkennen, werden die Fühler gemeinsam in ein Gefäß mit gut durchmischtem Wasser getaucht und gleichzeitig ausgelesen. Liegen die Abweichungen vom Mittelwert innerhalb der Herstellerangabe von $\pm\SI{0,5}{\kelvin}$, ist keine Korrektur nötig. Die Zählerwerte werden zum selben Zeitpunkt am Display des SDM230 und in der Ausgabe der Firmware abgelesen und verglichen (Tabelle~\ref{tab:8.1}).
+Der umfangreichste Test lief mit neun DS18B20 gleichzeitig. Zum Abschluss meldete sich das Gerät an der Plattform an, wurde im Portal eingerichtet und übertrug danach seine Messwerte. Beim Einrichten wird das Gerät einem Gebäude zugeordnet und benannt, und die gemeldeten Sensoren werden übernommen; die Firmware muss dafür nicht neu aufgespielt werden. Ob Werte ankommen, zeigt die Detailansicht des Geräts mit dem letzten Wert je Sensor, den Uploads der letzten Tage und den Diagnosedaten \cite[Kap.~3]{PfenningREADME}. An der Heizungsanlage selbst wurde im Bearbeitungszeitraum noch nicht gemessen; die Montage nach Abschnitt~\ref{sec:5.2} steht noch aus.
+
+\section{Stand der Erprobung und Bewertung}\label{sec:8.5}
+
+Der Dauertest soll den unbeaufsichtigten Betrieb (N2) und die Fehlertoleranz (N3) über mindestens zwei Wochen belegen. Auszuwerten sind die Verfügbarkeit der Messwerte, also angekommene im Verhältnis zu erwarteten Werten, die Verwerfungsquote je Fühler, die Zahl erfolgreicher und fehlgeschlagener Uploads, die bei vollem Puffer verworfenen Werte sowie Zahl und Grund der Neustarts. Die Firmware liefert diese Angaben bereits: Sie fasst jeden Zyklus im Log zusammen und sendet mit jedem Upload Diagnosedaten an die Plattform (Abschnitt~\ref{sec:7.2}). Der Dauertest selbst wurde im Bearbeitungszeitraum noch nicht durchgeführt. Ebenso fehlen bisher ein dokumentierter Vergleich der Fühler untereinander, etwa gemeinsam in einem Gefäß mit gut durchmischtem Wasser, und ein Abgleich der Zählerwerte mit dem Display des SDM230.
+
+Tabelle~\ref{tab:8.1} fasst zusammen, wie weit die Anforderungen aus Tabelle~\ref{tab:4.1} nachgewiesen sind.
 
 \begingroup\small
-\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash}X l l l}
-\caption{Ergebnisse der Inbetriebnahme} \label{tab:8.1}\\
+\begin{xltabular}{\textwidth}{l >{\raggedright\arraybackslash\hsize=1.25\hsize}X >{\raggedright\arraybackslash\hsize=0.75\hsize}X}
+\caption{Stand der Nachweise für die Anforderungen aus Tabelle~\ref{tab:4.1}} \label{tab:8.1}\\
 \toprule
-\textbf{Prüfung} & \textbf{Wert 1} & \textbf{Wert 2} & \textbf{Abweichung} \\
+\textbf{Nr.} & \textbf{Nachweis} & \textbf{Bewertung} \\
 \midrule
 \endfirsthead
 \toprule
-\textbf{Prüfung} & \textbf{Wert 1} & \textbf{Wert 2} & \textbf{Abweichung} \\
+\textbf{Nr.} & \textbf{Nachweis} & \textbf{Bewertung} \\
 \midrule
 \endhead
 \bottomrule
 \endlastfoot
-Fühlervergleich bei ca.~\SI{20}{\celsius} (Mittelwert, größte Abweichung) & \offen{} & \offen{} & \offen{} \\
-Fühlervergleich bei ca.~\SI{55}{\celsius} & \offen{} & \offen{} & \offen{} \\
-Spannung: Display / Modbus & \offen{} & \offen{} & \offen{} \\
-Wirkleistung: Display / Modbus & \offen{} & \offen{} & \offen{} \\
-Zählerstand Bezug: Display / Modbus & \offen{} & \offen{} & \offen{} \\
+F1 & Versuchsaufbau mit bis zu neun Fühlern; Zuordnung über ROM-Kennung oder Tabelle (Abschnitt~\ref{sec:6.4}) & erfüllt bis neun Fühler, mehr nicht erprobt \\
+F2 & Registertabelle allein in der Konfiguration; Dekodierung in Unit-Tests geprüft & umgesetzt; Abgleich mit dem Zählerdisplay offen \\
+F3 & Unit-Tests und Simulation der Plausibilitätsregeln & erfüllt \\
+F4 & Messung erst nach gültiger Uhrzeit; Uploads von der Plattform angenommen & erfüllt \\
+F5 & Anmeldung, Einrichtung und signierter Upload an der Plattform; Pufferung bis zur Bestätigung (Abschnitt~\ref{sec:7.2}) & erfüllt; langer Netzausfall nicht erprobt \\
+F6 & Konzept (Abschnitt~\ref{sec:7.5}) & offen \\
+N1 & alle Verbindungen gehen vom Gerät aus & erfüllt; Betrieb über LTE nicht erprobt \\
+N2 & Watchdog und Diagnosedaten umgesetzt & offen, Dauertest steht aus \\
+N3 & Simulation: fehlerhafter Fühler, stummer zweiter Zähler (Abschnitt~\ref{sec:8.2}) & in der Simulation erfüllt \\
+N4 & Zertifikatsprüfung über das CA-Bündel; höchstens 300 Werte je Upload & erfüllt \\
+N5 & zentrale Konfiguration, Klassen ohne globale Einstellungen, Testumgebung auf dem PC & teilweise; Tests anzupassen \\
 \end{xltabular}
 \endgroup
 
-Zusätzlich wurde die Fehlerbehandlung gezielt ausgelöst: Ein abgeklemmter Fühler muss verworfen werden, ohne die übrigen zu beeinflussen, eine getrennte RS485-Leitung darf den Zyklus nur um etwa eine Sekunde verlängern, und nach einer kurzen Spannungsunterbrechung darf kein Sprung auf \SI{85}{\celsius} im Verlauf erscheinen. \offen{Beobachtungen}
-
-\section{Dauertest und Bewertung}\label{sec:8.5}
-
-Der Dauertest prüft den unbeaufsichtigten Betrieb (N2) und die Fehlertoleranz (N3) über mindestens zwei Wochen. Ausgewertet werden die Verfügbarkeit der Messwerte, also angekommene im Verhältnis zu erwarteten Werten, die Verwerfungsquote je Fühler, die Zyklusdauer, die Zahl erfolgreicher und fehlgeschlagener Uploads, verworfene Werte bei Überlauf der Warteschlange sowie Zahl und Grund der Neustarts. Die Werte stammen aus der Zusammenfassung je Zyklus und aus den Diagnosedaten im Portal. \offen{Zeitraum, Ergebnisse, auffällige Ereignisse}
-
-\begin{figure}[htbp]
-\centering
-\platzhalter{Screenshot der Temperaturverläufe einfügen}
-\caption{Temperaturverläufe aus dem Portal.}
-\label{fig:12}
-\end{figure}
-
-Gemessen an den Anforderungen aus Tabelle~\ref{tab:4.1} lässt sich bisher Folgendes festhalten. Die Plausibilitätsprüfung (F3), die Fehlertoleranz gegenüber ausgefallenen Zählern (N3) sowie Wartbarkeit und Testbarkeit (N5) sind durch Unit-Tests und Simulation belegt. Die Erweiterbarkeit um weitere Zähler (F2) ist durch die Registertabelle gegeben, die variable Fühlerzahl (F1) durch die Busverwaltung der Firmware und den Test mit neun Fühlern. \offen{Bewertung von F4--F6, N2 und N4 nach Abschluss von Inbetriebnahme und Dauertest}
+Damit ist die Messkette vom Fühler bis zur Plattform funktionsfähig. Offen sind vor allem die Nachweise, die nur ein längerer Betrieb an der Anlage liefern kann, und die Darstellung der Verläufe im Portal.

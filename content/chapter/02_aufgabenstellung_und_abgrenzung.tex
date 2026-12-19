@@ -23,7 +23,7 @@ Der erforderliche Aufbau auf der 230-V-Seite (inkl. Modbus-LAN-Gateway) und die 
 Ziel der Arbeit ist ein funktionsfähiger Prototyp, der die verschiedenen Messdaten zuverlässig erfasst, über das Internet überträgt und zur späteren Auswertung dauerhaft in einer Datenbank speichert und visualisiert.
 \end{spacing}\end{quote}
 
-\enquote{Zuverlässig} und \enquote{dauerhaft} sind als prüfbare Anforderungen zu verstehen: Das System muss Ausfälle von Fühlern, Zählern und Netz erkennen und unbeaufsichtigt weiterlaufen. Die Aufgabenstellung nennt mindestens zwölf Fühler; welche Messstellen tatsächlich erfasst werden, wurde im Projektverlauf aber nicht festgelegt. Die Firmware ist daher für bis zu 64 Fühler ausgelegt (Abschnitt~\ref{sec:5.2}), im Versuchsaufbau liefen bis zu neun gleichzeitig (Abschnitt~\ref{sec:8.4}). \offen{begründen, warum nicht mit zwölf Fühlern getestet wurde} Aus gas\_logger übernimmt die Arbeit das Push-Prinzip und die Trennung von Erfassung und Auswertung. \offen{gas\_logger.zip sichten und kurz beschreiben: Hardware, Datenformat, Authentifizierung, Datenbank}
+\enquote{Zuverlässig} und \enquote{dauerhaft} sind als prüfbare Anforderungen zu verstehen: Das System muss Ausfälle von Fühlern, Zählern und Netz erkennen und unbeaufsichtigt weiterlaufen. Die Aufgabenstellung nennt mindestens zwölf Fühler; welche Messstellen tatsächlich erfasst werden, wurde im Projektverlauf aber nicht festgelegt. Die Firmware ist daher für bis zu 64 Fühler ausgelegt (Abschnitt~\ref{sec:5.2}), im Versuchsaufbau liefen bis zu neun gleichzeitig (Abschnitt~\ref{sec:8.4}). Aus gas\_logger übernimmt die Arbeit das Push-Prinzip und die Trennung von Erfassung und Auswertung; die PHP-Anwendung und die Datenbank ersetzt die gemeinsame Plattform (Abschnitt~\ref{sec:2.2}).
 
 \section{Veränderung des Rahmens}\label{sec:2.2}
 
@@ -48,6 +48,6 @@ Damit die drei Arbeiten trotz gemeinsamer Plattform getrennt bewertbar bleiben, 
 \endlastfoot
 Busaufteilung, Verdrahtung und Pinbelegung der Messtechnik & Auswahl und Bereitstellung der Hardware (Board, Fühler, Zähler, RS485-Wandler, Gateway) sowie Aufbau der 230-V-Seite: Betreuer \\
 Firmware zur Erfassung, Plausibilitätsprüfung, Dekodierung und Fehlerbehandlung & Serverplattform, Geräteschnittstelle Version~1, ESPHome-Package und Test-Client: M.~Pfenning \\
-Beschreibung der Messpunkte, Anbindung des Geräts an die Plattform, Inbetriebnahme, Tests und Darstellung der Verläufe & Bibliotheken für 1-Wire und Modbus (Abschnitt~\ref{sec:6.1}) \\
+Client für Anmeldung, Pufferung und signierten Upload, Beschreibung der Messpunkte, Inbetriebnahme und Tests, Konzept für die Darstellung der Verläufe & Werkzeugkette und Bibliotheken für 1-Wire, Modbus und JSON (Abschnitt~\ref{sec:6.1}) \\
 \end{xltabular}
 \endgroup

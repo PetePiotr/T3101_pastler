@@ -1,0 +1,48 @@
+% Klassendiagramm der Firmware (Stand des Repositorys ESP32_Templogger vom 18.11.2026)
+\begin{tikzpicture}[
+  font=\scriptsize,
+  cls/.style={draw, rectangle split, rectangle split parts=2,
+              rectangle split part align={center,left}, align=left,
+              inner sep=2.5pt, fill=white},
+  lib/.style={draw=black!45, dashed, text=black!75, fill=black!4, inner sep=2.5pt,
+              font=\scriptsize\itshape, align=center},
+  comp/.style={{Diamond[length=7pt,width=5pt]}-, semithick},
+  impl/.style={-{Triangle[open,length=7pt,width=7pt]}, dashed},
+  uses/.style={-{Stealth[length=4.5pt]}, dashed},
+]
+% obere Reihe
+\node[cls, minimum width=3.4cm] (daq) at (-0.9,0) {\textbf{DaqLogger}\nodepart{second}+ begin()\\+ loop()\\$-$ measure()};
+\node[cls] (eth) at (-5.75,0) {\textbf{EthernetConnection}\nodepart{second}+ isOnline()\\+ timeValid()\\+ usingWifi()};
+\node[cls] (el) at (4.9,0) {\textbf{EnergieloggerClient}\nodepart{second}+ begin(sensors)\\+ loop(net)\\$-$ upload()};
+% mittlere Reihe
+\node[cls] (src) at (-5.5,-3.15) {\textit{«interface»}\\\textbf{MeasurementSource}\nodepart{second}+ begin()\\+ sensorCount()\\+ sensorInfo(i)\\+ read(ReadingSink\&)\\+ errorCount()};
+\node[cls] (sink) at (-0.9,-3.15) {\textit{«interface»}\\\textbf{ReadingSink}\nodepart{second}+ add(sensor, value, digits)};
+\node[cls] (queue) at (2.45,-3.15) {\textbf{ReadingQueue}\nodepart{second}+ push(r)\\+ at(i)\\+ popFront(n)};
+\node[cls] (api) at (5.6,-3.15) {\textbf{ApiClient}\nodepart{second}+ post(url, body)\\+ get(url)};
+\node[lib] (tls) at (5.6,-4.85) {HTTPClient, TLS mit\\Zertifikatsbündel};
+% untere Reihe
+\node[cls] (temp) at (-6.3,-6.2) {\textbf{TemperatureSensors}\nodepart{second}+ rejectReason(t, last)\\$-$ searchBus(b)};
+\node[cls] (mb) at (-2.95,-6.2) {\textbf{ModbusMeters}\nodepart{second}+ decode(r, w0, w1)\\$-$ findBaudRate()};
+\node[cls] (mock) at (0.5,-6.2) {\textbf{MockTemperatures,}\\\textbf{MockMeter}\nodepart{second}Testwerte ohne Hardware};
+\node[lib] (dallas) at (-6.3,-7.75) {DallasTemperature,\\OneWireNg};
+\node[lib] (emb) at (-2.95,-7.75) {eModbus:\\ModbusClientRTU/-TCP};
+% Komposition: DaqLogger besitzt alle Teile
+\draw[comp] (daq.west) -- (eth.east);
+\draw[comp] (daq.east) -- (el.west);
+\draw[comp] ([xshift=-12mm]daq.south) |- (-5.5,-1.45) -- node[pos=0.55,right]{1..4} (src.north);
+\draw[comp] ([xshift=11mm]daq.south) |- ([xshift=-5mm]api.north |- 0,-1.45) -- ([xshift=-5mm]api.north);
+\draw[semithick] (queue.north |- 0,-1.45) -- (queue.north);
+% Nutzung
+\draw[uses] (daq.south) -- node[pos=0.72,right]{erzeugt QueueSink} (sink.north);
+\draw[uses] (src.east) -- (sink.west);
+\draw[uses] (sink.east) -- (queue.west);
+\draw[uses] ([xshift=-9mm]el.south) -- ([xshift=4mm]queue.north);
+\draw[uses] ([xshift=7mm]el.south) -- ([xshift=7mm]el.south |- api.north);
+\draw[uses] (api.south) -- (tls.north);
+\draw[uses] (temp.south) -- (dallas.north);
+\draw[uses] (mb.south) -- (emb.north);
+% Realisierung
+\draw[dashed] (temp.north) |- (mock.north |- 0,-4.85) -- (mock.north);
+\draw[dashed] (mb.north) -- (mb.north |- 0,-4.85);
+\draw[impl] (src.south |- 0,-4.85) -- (src.south);
+\end{tikzpicture}

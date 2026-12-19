@@ -2,73 +2,98 @@
 
 \chapter{Firmware}\label{sec:6}
 
-Die Firmware für den ESP32-P4 ist in C++ auf Basis des Arduino-ESP32-Cores entstanden. Beschrieben wird die Version~0.6, die Temperaturen und Zählerwerte erfasst, prüft und über die serielle Schnittstelle ausgibt. Die Netzwerkteile früherer Versionen sind erhalten und werden in Kapitel~\ref{sec:7} wieder aufgegriffen.
+Die Firmware für den ESP32-P4 ist in C++ auf Basis des Arduino-ESP32-Cores entstanden. Sie erfasst Temperaturen und Zählerwerte, prüft sie, legt sie in eine Warteschlange und überträgt sie an die Plattform. Beschrieben wird der Stand des Repositorys vom 18.11.2026 \cite{Templogger}; dieses Kapitel behandelt Aufbau und Messtechnik, Kapitel~\ref{sec:7} die Anbindung an die Plattform.
 
 \section{Werkzeugkette und Bibliotheken}\label{sec:6.1}
 
-Verwendet wird der Arduino-ESP32-Core in Version~3.2.0 auf Basis von ESP-IDF~5.4 \cite{ArduinoESP32}. Seine Board-Definition enthält bereits die Ethernet-Parameter des Waveshare-Boards, sodass die Netzwerkschnittstelle ohne weitere Angaben startet. Für die Temperaturfühler kommen die Bibliotheken OneWireNg~0.14.1 und DallasTemperature~4.0.6 zum Einsatz, für den Zähler eModbus~1.7.4 \cite{OneWireNg, DallasTemperature, eModbus}.
+Übersetzt wird die Firmware mit PlatformIO \cite{PlatformIO}. Weil der ESP32-P4 den Arduino-Core der Versionsreihe~3.x voraussetzt, kommt statt des offiziellen Plattformpakets die von der Community gepflegte Plattform pioarduino zum Einsatz \cite{pioarduino}. Die Board-Definition des Cores enthält bereits die Ethernet-Parameter des Waveshare-Boards, sodass die Netzwerkschnittstelle ohne weitere Angaben startet \cite{ArduinoESP32}. Für die Temperaturfühler kommen die Bibliotheken OneWireNg und DallasTemperature zum Einsatz, für den Zähler eModbus und für die JSON-Nachrichten ArduinoJson \cite{OneWireNg, DallasTemperature, eModbus, ArduinoJson}.
 
-Die Wahl von OneWireNg war nicht von Anfang an vorgesehen. Die verbreitete Bibliothek OneWire~2.3.8 \cite{OneWire} kompiliert für den ESP32-P4 nicht, weil sie für das zeitkritische Bit-Timing direkt auf GPIO-Register zugreift, die beim P4 anders definiert sind. OneWireNg nutzt stattdessen die Hardware-Abstraktionsschicht von ESP-IDF und bringt eine kompatible Header-Datei mit, auf der DallasTemperature unverändert aufsetzt.
+Die Wahl von OneWireNg war nicht von Anfang an vorgesehen. Die verbreitete Bibliothek OneWire~2.3.8 \cite{OneWire} kompiliert für den ESP32-P4 nicht, weil sie für das zeitkritische Bit-Timing direkt auf GPIO-Register zugreift, die beim P4 anders definiert sind. OneWireNg nutzt stattdessen die Hardware-Abstraktionsschicht von ESP-IDF und bringt eine kompatible Header-Datei mit, auf der DallasTemperature unverändert aufsetzt. Weil DallasTemperature die alte Bibliothek als Abhängigkeit nachzieht, schließt die Projektdatei sie ausdrücklich aus.
 
 \section{Entwicklungsverlauf und Architektur}\label{sec:6.2}
 
-Die Firmware ist in sechs Schritten entstanden. Version~0.1 enthielt Ethernet, NTP, 1-Wire, Modbus TCP, einen Ringpuffer im PSRAM und einen JSON-Upload. In den Versionen~0.2 und 0.3 wurden Datenmodell und Ablauf vereinfacht; mit Version~0.3 entfiel dabei der Ringpuffer zugunsten eines direkten Versands alle \SI{10}{\second}. Version~0.4 führte die objektorientierte Struktur ein, und Version~0.5 ergänzte Modbus RTU über den RS485-Wandler. Weil sich der Zielserver mehrfach änderte, wurde in Version~0.6 die Netzwerkanbindung vorübergehend ausgelagert, um die Messtechnik unabhängig davon in Betrieb nehmen zu können.
+Die Firmware ist in mehreren Schritten entstanden. Version~0.1 enthielt Ethernet, NTP, 1-Wire, Modbus TCP, einen Ringpuffer im PSRAM und einen JSON-Upload. In den Versionen~0.2 und 0.3 wurden Datenmodell und Ablauf vereinfacht; mit Version~0.3 entfiel der Ringpuffer zugunsten eines direkten Versands. Version~0.4 führte die objektorientierte Struktur ein, Version~0.5 ergänzte Modbus RTU über den RS485-Wandler. Weil sich der Zielserver mehrfach änderte, wurde in Version~0.6 die Netzwerkanbindung vorübergehend ausgebaut, um die Messtechnik unabhängig davon in Betrieb nehmen zu können. Nachdem die Schnittstelle des Energieloggers feststand, wurde das Projekt auf PlatformIO umgestellt. Die Netzwerkteile kamen zurück, dazu ein eigener Client für die Plattform und eine neue Warteschlange im PSRAM.
 
-Kern der Architektur ist die abstrakte Klasse \texttt{MeasurementSource} (Listing~\ref{lst:source}). Die Ablaufsteuerung \texttt{DaqLogger} hält eine Liste solcher Messquellen und ruft in jedem Zyklus nacheinander \texttt{readAndPrint()} auf, ohne zu wissen, ob dahinter Temperaturfühler, Zähler oder eine künftige Sensorart stehen. Eine neue Sensorart erfordert nur eine weitere Unterklasse. Das entspricht dem Prinzip, gegen eine Schnittstelle statt gegen eine Implementierung zu programmieren \cite{Gamma1994}.
+Kern der Architektur ist die abstrakte Klasse \texttt{MeasurementSource} (Listing~\ref{lst:source}). Jede Messquelle meldet nach dem Start, welche Sensoren sie hat, und liefert in jedem Zyklus ihre gültigen Werte an ein Objekt vom Typ \texttt{ReadingSink}. Die Ablaufsteuerung \texttt{DaqLogger} kennt nur diese Schnittstelle; ob dahinter Temperaturfühler, ein Zähler oder eine künftige Sensorart steht, spielt für sie keine Rolle. Eine neue Sensorart erfordert nur eine weitere Unterklasse. Das entspricht dem Grundsatz, den Gamma et~al. als \enquote{Program to an interface, not an implementation.} formulieren \cite[S.~18]{Gamma1994}.
 
-\begin{lstlisting}[language=C++, caption={Gemeinsame Schnittstelle aller Messquellen}, label={lst:source}]
+\begin{lstlisting}[language=C++, float=htbp, caption={Gemeinsame Schnittstelle aller Messquellen (gekürzt)}, label={lst:source}]
+struct SensorInfo {                // Sensorbeschreibung (Schnittstelle A.3)
+  const char *key, *type, *unit;   // z. B. "temp_1", "temperature", "degC"
+  const char *bus, *address, *manufacturer, *model;
+};
+
+class ReadingSink {                // nimmt die Messwerte entgegen
+public:
+  virtual ~ReadingSink() = default;
+  virtual void add(uint16_t sensor, double value, uint8_t digits) = 0;
+};
+
 class MeasurementSource {
 public:
   virtual ~MeasurementSource() = default;
-  virtual void        begin() = 0;                  // Initialisierung
-  virtual const char *name() const = 0;             // z. B. "Temperaturen"
-  virtual uint16_t    readAndPrint(Print &out) = 0; // lesen, pruefen, ausgeben
-  virtual uint16_t    expectedCount() const = 0;    // Werte je Zyklus
-  virtual uint32_t    errorCount() const = 0;       // Fehler seit Start
+  virtual void       begin() = 0;                  // Bus absuchen
+  virtual uint16_t   sensorCount() const = 0;
+  virtual SensorInfo sensorInfo(uint16_t index) const = 0;
+  virtual uint16_t   read(ReadingSink &out) = 0;   // gültige Werte melden
+  virtual uint32_t   errorCount() const = 0;       // Lesefehler seit Start
 };
 \end{lstlisting}
 
-\texttt{DaqLogger} besitzt die Messquellen und den Modbus-Client als Elemente (Komposition). Keine Klasse liest globale Einstellungen; alle Werte gelangen über eine Konfigurationsstruktur im Konstruktor in die Klassen, und die Zählerklasse erhält den Modbus-Client als Referenz. Diese Form der Dependency Injection \cite{Fowler2004} macht es möglich, die Klassen auf dem PC gegen nachgebildete Hardware zu übersetzen und zu testen (Abschnitt~\ref{sec:8.2}). Logik, die ohne Hardware prüfbar ist, etwa die Plausibilitätsregel und die Registerdekodierung, liegt zusätzlich in statischen Methoden. Abbildung~\ref{fig:8} zeigt die Klassenstruktur.
+\texttt{DaqLogger} setzt das System aus seinen Teilen zusammen (Abbildung~\ref{fig:8}): Netzwerkverbindung, Messquellen, Warteschlange, HTTPS-Transport und Plattform-Client sind Elemente der Klasse. Keine Klasse liest globale Einstellungen. Alle Werte aus der zentralen Konfigurationsdatei gelangen über Konfigurationsstrukturen im Konstruktor in die Klassen, und der Plattform-Client erhält Transport und Warteschlange als Referenzen. Diese Form der Dependency Injection \cite{Fowler2004} macht es möglich, die Klassen auf dem PC gegen nachgebildete Hardware zu übersetzen und zu testen (Abschnitt~\ref{sec:8.2}). Für Prüfungen ohne angeschlossene Sensorik gibt es zwei weitere Messquellen, die erkennbare Testwerte liefern. Welche Quellen aktiv sind, entscheidet der Konstruktor von \texttt{DaqLogger} an einer einzigen Stelle.
 
 \begin{figure}[htbp]
 \centering
-\platzhalter{Klassendiagramm v0.6 zeichnen}
-\caption[Klassendiagramm der Firmware]{Klassendiagramm der Firmware: \texttt{DaqLogger} besitzt \texttt{TemperatureSensors}, \texttt{ModbusMeters} und einen \texttt{ModbusClientRTU}; beide Messquellen implementieren \texttt{MeasurementSource}.}
+\input{images/klassendiagramm}
+\caption[Klassendiagramm der Firmware]{Klassendiagramm der Firmware. Rauten kennzeichnen Komposition, gestrichelte Pfeile mit offenem Dreieck die Implementierung einer Schnittstelle, einfache gestrichelte Pfeile eine Nutzung. Grau hinterlegt sind externe Bibliotheken; \texttt{EnergieloggerClient} nutzt zusätzlich mbedTLS, ArduinoJson und den NVS.}
 \label{fig:8}
 \end{figure}
 
 \section{Messzyklus}\label{sec:6.3}
 
-Die Hauptschleife prüft, ob seit dem Beginn des letzten Zyklus das Intervall vergangen ist (Listing~\ref{lst:cycle}). Der nächste Startzeitpunkt wird auf den vorigen aufaddiert und nicht auf die aktuelle Zeit gesetzt. Kleine Verzögerungen summieren sich dadurch nicht, und über einen Tag ergeben sich bei \SI{10}{\second} Intervall genau 8640 Zyklen. Liegt das System mehr als ein Intervall zurück, richtet es sich neu aus, statt Zyklen nachzuholen. Weil der Vergleich als vorzeichenlose Differenz formuliert ist, bleibt er auch beim Überlauf des 32-bit-Millisekundenzählers nach rund 49,7 Tagen korrekt.
+Die Hauptschleife setzt zuerst den Watchdog zurück, bedient die Netzwerkverbindung und prüft dann, ob seit dem Beginn des letzten Zyklus der Messabstand vergangen ist (Listing~\ref{lst:cycle}). Der nächste Startzeitpunkt wird auf den vorigen aufaddiert und nicht auf die aktuelle Zeit gesetzt. Kleine Verzögerungen summieren sich dadurch nicht; bei einem Abstand von \SI{15}{\minute} ergeben sich genau 96 Messungen am Tag. Liegt das System mehr als einen Abstand zurück, richtet es sich neu aus, statt Messungen nachzuholen. Weil der Vergleich als vorzeichenlose Differenz formuliert ist, bleibt er auch beim Überlauf des 32-bit-Millisekundenzählers nach rund 49,7 Tagen korrekt.
 
-\begin{lstlisting}[language=C++, caption={Driftfreie und überlaufsichere Zeitsteuerung}, label={lst:cycle}]
-const uint32_t now = millis();
-if (now - cycleStartMs_ < CYCLE_INTERVAL_MS) return;
-cycleStartMs_ = (now - cycleStartMs_ < 2 * CYCLE_INTERVAL_MS)
-                    ? cycleStartMs_ + CYCLE_INTERVAL_MS : now;
-runCycle();
-\end{lstlisting}
-
-Ein Zyklus besteht aus der Temperaturwandlung von \SI{750}{\milli\second} je Bus und den Modbus-Anfragen, die im Normalfall wenige zehn Millisekunden dauern. Eine Zusammenfassung je Zyklus mit gültigen Werten, Fehlern und Dauer dient als Datengrundlage der Tests.
-
-\section{Temperaturerfassung und Plausibilitätsprüfung}\label{sec:6.4}
-
-Beim Start durchsucht die Klasse \texttt{TemperatureSensors} jeden Bus, prüft die CRC jeder gefundenen ROM-ID und setzt die Auflösung auf 12~bit. Die Zuordnung eines Fühlers zu seiner Messstelle erfolgt über die ROM-ID und nicht über die Reihenfolge der Suche, die sich beim Hinzufügen eines Fühlers ändern kann. In jedem Zyklus arbeitet die Klasse die Busse nacheinander ab: Sie startet die Wandlung aller Fühler eines Busses gleichzeitig, wartet die Wandlungszeit ab und liest dann jeden Fühler dieses Busses einzeln.
-
-Jeder Wert durchläuft anschließend die Prüfung in Listing~\ref{lst:reject} und Abbildung~\ref{fig:9}. Verworfen werden der Sonderwert für fehlende Antwort oder CRC-Fehler, Werte außerhalb des Fensters \SIrange{-40}{110}{\celsius}, die an einer Heizungsanlage physikalisch nicht auftreten, und der Einschaltwert von \SI{85}{\celsius}, sofern kein Vorwert existiert oder der Vorwert mehr als \SI{5}{\kelvin} entfernt liegt.
-
-\begin{lstlisting}[language=C++, caption={Plausibilitätsprüfung eines Temperaturwerts}, label={lst:reject}]
-const char *TemperatureSensors::rejectReason(float t, float lastValid) const {
-  if (t == DEVICE_DISCONNECTED_C)     return "keine Antwort/CRC";
-  if (t < cfg_.minC || t > cfg_.maxC) return "unplausibel";
-  if (t == 85.0f && (isnan(lastValid) ||
-                     fabsf(t - lastValid) > cfg_.plausibleDelta85C))
-    return "Einschaltwert 85 C";
-  return nullptr;   // gueltig
+\begin{lstlisting}[language=C++, float=htbp, caption={Hauptschleife mit driftfreier und überlaufsicherer Zeitsteuerung (gekürzt)}, label={lst:cycle}]
+void DaqLogger::loop() {
+  esp_task_wdt_reset();
+  network_.loop();
+  const uint32_t now = millis();
+  if (now - cycleStartMs_ >= CYCLE_INTERVAL_MS) {
+    cycleStartMs_ = (now - cycleStartMs_ < 2 * CYCLE_INTERVAL_MS)
+                        ? cycleStartMs_ + CYCLE_INTERVAL_MS : now;
+    if (network_.timeValid()) measure();   // nur mit gestellter Uhr
+    else                      skippedCycles_++;
+    esp_task_wdt_reset();
+  }
+  client_.loop({network_.isOnline(), network_.timeValid(),
+                network_.usingWifi(), network_.wifiRssi()});
 }
 \end{lstlisting}
 
-Die dritte Regel ist ein Kompromiss. Würde jeder Wert von genau \SI{85}{\celsius} verworfen, gingen echte Messwerte eines heißen Vorlaufs verloren; würde keiner verworfen, erschienen nach Spannungseinbrüchen Sprünge auf \SI{85}{\celsius} im Verlauf. Die Regel nutzt aus, dass sich die Temperatur an einem Heizungsrohr innerhalb eines Messintervalls nicht sprunghaft ändert. Ein Übergang von 84,5 auf \SI{85}{\celsius} wird angenommen, ein Sprung von 40 auf \SI{85}{\celsius} verworfen. Nach einem Neustart fehlt der Vorwert, sodass ein echter Wert von genau \SI{85,0}{\celsius} verworfen wird, bis ein anderer Wert vorliegt.
+Gemessen wird nur, wenn die Uhr gestellt ist, denn jeder Wert braucht einen Zeitstempel in UTC. Bis zur ersten erfolgreichen Synchronisation per SNTP überspringt die Firmware die Zyklen und zählt sie. Alle Werte eines Zyklus erhalten denselben Zeitstempel. Anschließend ruft die Schleife den Plattform-Client auf, der unabhängig vom Messtakt entscheidet, ob eine Anfrage fällig ist (Abschnitt~\ref{sec:7.2}).
+
+Ein Zyklus besteht aus der Temperaturwandlung von \SI{750}{\milli\second} je Bus und den Modbus-Anfragen, die im Normalfall wenige zehn Millisekunden dauern. Am Ende gibt die Firmware eine Zusammenfassung mit der Zahl gültiger Werte je Quelle, den Lesefehlern seit dem Start, dem Füllstand der Warteschlange und der Dauer des Zyklus aus.
+
+\section{Temperaturerfassung und Plausibilitätsprüfung}\label{sec:6.4}
+
+Beim Start durchsucht die Klasse \texttt{TemperatureSensors} jeden Bus und setzt die Auflösung auf 12~bit. Die Suche läuft je Bus dreimal, und die gefundenen ROM-IDs werden zusammengeführt. Der Grund liegt in der Bibliothek: Ein Bitfehler während der Suche beendet sie vorzeitig, ohne dass sich das von ihrem regulären Ende unterscheiden lässt, und die Fühler hinter der Störung fehlten sonst bis zum nächsten Neustart. Findet ein Suchlauf weniger Fühler als die anderen, meldet die Firmware das als Hinweis auf Probleme mit Leitung oder Pull-up.
+
+Eine Tabelle in der Konfiguration ordnet jedem Fühler über seine ROM-ID einen festen Schlüssel wie \texttt{temp\_1} zu. Die Zuordnung hängt damit nicht von der Reihenfolge der Suche ab, die sich beim Hinzufügen eines Fühlers ändern kann. Ein Fühler, der in der Tabelle fehlt, erhält einen Schlüssel aus seiner ROM-ID und wird so trotzdem erfasst; umgekehrt meldet die Firmware eingetragene Fühler, die sie nicht gefunden hat.
+
+In jedem Zyklus startet die Klasse nacheinander auf jedem Bus die Wandlung aller Fühler gleichzeitig und wartet jeweils die Wandlungszeit ab. Danach liest sie jeden Fühler einzeln aus. Jeder Wert durchläuft anschließend die Prüfung in Listing~\ref{lst:reject} und Abbildung~\ref{fig:9}. Verworfen werden der Sonderwert für fehlende Antwort oder CRC-Fehler, Werte außerhalb des Fensters \SIrange{-40}{110}{\celsius}, die an einer Heizungsanlage physikalisch nicht auftreten, und der Einschaltwert von \SI{85}{\celsius}, sofern kein Vorwert existiert oder der Vorwert mehr als \SI{5}{\kelvin} entfernt liegt.
+
+\begin{lstlisting}[language=C++, float=htbp, caption={Plausibilitätsprüfung eines Temperaturwerts}, label={lst:reject}]
+const char *TemperatureSensors::rejectReason(float t, float lastValid) const {
+  if (t == DEVICE_DISCONNECTED_C)          return "keine Antwort/CRC";
+  if (t < cfg_.minC || t > cfg_.maxC)      return "unplausibel";
+  if (t == 85.0f &&
+      (isnan(lastValid) || fabsf(t - lastValid) > cfg_.plausibleDelta85C)) {
+    return "Einschaltwert 85 °C";
+  }
+  return nullptr;
+}
+\end{lstlisting}
+
+Die dritte Regel ist ein Kompromiss. Würde jeder Wert von genau \SI{85}{\celsius} verworfen, gingen echte Messwerte eines heißen Vorlaufs verloren; würde keiner verworfen, erschienen nach Spannungseinbrüchen Sprünge auf \SI{85}{\celsius} im Verlauf. Die Regel nutzt aus, dass sich die Temperatur an einem Heizungsrohr innerhalb eines Messabstands nicht sprunghaft ändert. Ein Übergang von 84,5 auf \SI{85}{\celsius} wird angenommen, ein Sprung von 40 auf \SI{85}{\celsius} verworfen. Nach einem Neustart fehlt der Vorwert, sodass ein echter Wert von genau \SI{85,0}{\celsius} verworfen wird, bis ein anderer Wert vorliegt.
 
 \begin{figure}[htbp]
 \centering
@@ -79,15 +104,17 @@ Die dritte Regel ist ein Kompromiss. Würde jeder Wert von genau \SI{85}{\celsiu
 
 \section{Zählerauslesung und Dekodierung}\label{sec:6.5}
 
-Die Klasse \texttt{ModbusMeters} liest eine konfigurierbare Registertabelle. Jeder Eintrag beschreibt eine Messgröße mit Zähleradresse, Funktionscode, Registeradresse, Datentyp, Wortreihenfolge und Skalierungsfaktor. So lassen sich neben dem SDM230 auch Zähler einbinden, die Ganzzahlregister oder eine andere Wortreihenfolge verwenden; ein weiterer Zähler am selben Bus wird allein durch neue Tabelleneinträge in der Konfiguration ergänzt, erfordert aber ein erneutes Aufspielen der Firmware. Je Register sendet die Klasse eine synchrone Anfrage und wartet höchstens \SI{1}{\second} auf die Antwort.
+Im RTU-Betrieb richtet die Klasse \texttt{ModbusMeters} beim Start die serielle Schnittstelle ein. Ist in der Konfiguration keine Baudrate eingetragen, ermittelt sie sie selbst: Sie fragt das erste Register bei den gängigen Baudraten nacheinander ab, beginnend mit den Werkseinstellungen 9600 und \SI{2400}{Baud}, und übernimmt die erste, bei der der Zähler antwortet. Auch eine Fehlerantwort des Zählers gilt dabei als Treffer, weil er das Telegramm offensichtlich verstanden hat. Bleibt jede Antwort aus, nennt die Log-Ausgabe die typischen Ursachen: vertauschte Adern A und B, vertauschte Leitungen TX und RX, eine falsche Adresse oder Parität und einen Zähler ohne Netzspannung. Außerdem weist die Klasse eine Pinbelegung zurück, die mit der seriellen Konsole kollidieren würde.
 
-Beim Dekodieren werden die beiden 16-bit-Wörter je nach Wortreihenfolge zu einem 32-bit-Wert zusammengesetzt. Die Umdeutung der Bitfolge in eine Gleitkommazahl erfolgt mit \texttt{memcpy}, der standardkonformen Art, ein Bitmuster als anderen Typ zu lesen. Gerechnet wird in \texttt{double}: Ein \texttt{float} besitzt nur 24~bit Mantisse \cite{IEEE754}, sodass ganzzahlige Zählerstände über $2^{24}$, etwa eine Energie in Wattstunden, gerundet würden. Ungültige Rohwerte wie NaN oder Unendlich werden verworfen.
+Gelesen wird eine konfigurierbare Registertabelle. Jeder Eintrag beschreibt eine Messgröße mit Zähleradresse, Funktionscode, Registeradresse, Datentyp, Wortreihenfolge und Skalierungsfaktor. So lassen sich neben dem SDM230 auch Zähler einbinden, die Ganzzahlregister oder eine andere Wortreihenfolge verwenden; ein weiterer Zähler am selben Bus wird allein durch neue Tabelleneinträge in der Konfiguration ergänzt, erfordert aber ein erneutes Aufspielen der Firmware. Je Register sendet die Klasse eine synchrone Anfrage, wartet höchstens \SI{1}{\second} auf die Antwort und prüft deren Länge.
+
+Beim Dekodieren werden die beiden 16-bit-Wörter je nach Wortreihenfolge zu einem 32-bit-Wert zusammengesetzt. Die Umdeutung der Bitfolge in eine Gleitkommazahl erfolgt mit \texttt{memcpy}, der standardkonformen Art, ein Bitmuster als anderen Typ zu lesen. Gerechnet wird in \texttt{double}: Ein \texttt{float} besitzt nur 24~bit Mantisse \cite[Abschn.~3.6]{IEEE754}, sodass ganzzahlige Zählerstände über $2^{24}$, etwa eine Energie in Wattstunden, gerundet würden. Ungültige Rohwerte wie NaN oder Unendlich werden verworfen.
 
 \section{Fehlerbehandlung und Watchdog}\label{sec:6.6}
 
-Antwortet ein Zähler nicht, würde jede weitere Anfrage an ihn die volle Wartezeit kosten. Die Klasse merkt sich deshalb im laufenden Zyklus, welcher Zähler nicht erreichbar ist, und überspringt dessen übrige Register. Als nicht erreichbar gelten eine Zeitüberschreitung und die Gateway-Fehler 0A und 0B; eine Exception wegen einer ungültigen Registeradresse betrifft dagegen nur das einzelne Register. Ein ausgefallener Zähler kostet so höchstens einmal die Wartezeit je Zyklus. Ein ausgefallener Fühler verlängert den Zyklus nicht, weil die Wandlung für alle Fühler eines Busses gleichzeitig läuft.
+Antwortet ein Zähler nicht, würde jede weitere Anfrage an ihn die volle Wartezeit kosten. Die Klasse merkt sich deshalb im laufenden Zyklus, welcher Zähler nicht erreichbar ist, und überspringt dessen übrige Register. Als nicht erreichbar gelten eine Zeitüberschreitung und die Gateway-Fehler 0A und 0B; eine Exception wegen einer ungültigen Registeradresse betrifft dagegen nur das einzelne Register. Ein ausgefallener Zähler kostet so höchstens einmal die Wartezeit je Zyklus, und ist das Gateway selbst nicht erreichbar, endet die Abfrage für diesen Zyklus sofort. Ein ausgefallener Fühler verlängert den Zyklus nicht, weil die Wandlung für alle Fühler eines Busses gleichzeitig läuft.
 
-Als letzte Rückfallebene überwacht der Task-Watchdog von ESP-IDF die Hauptschleife mit einer Zeitschranke von \SI{60}{\second} \cite{ESPIDF}. Er wird in jedem Schleifendurchlauf und vor jeder Modbus-Anfrage zurückgesetzt, da jede Anfrage bis zur Wartezeit blockieren kann. Beim Start gibt die Firmware den Grund des letzten Neustarts aus, sodass sich im Dauerbetrieb Spannungsausfall, Watchdog und Absturz unterscheiden lassen.
+Als letzte Rückfallebene überwacht der Task-Watchdog von ESP-IDF die Hauptschleife mit einer Zeitschranke von \SI{60}{\second}; die Firmware konfiguriert ihn so, dass er bei Ablauf einen Neustart auslöst \cite{ESPIDFWDT}. Zurückgesetzt wird er in jedem Schleifendurchlauf, nach jeder Messquelle und vor jeder Modbus-Anfrage, da jede Anfrage bis zur Wartezeit blockieren kann. Den Grund des letzten Neustarts gibt die Firmware beim Start aus und überträgt ihn mit den Diagnosedaten an die Plattform. So lassen sich im Dauerbetrieb Spannungsausfall, Watchdog und Absturz unterscheiden.
 
 \section{Qualitätssicherung durch Code-Review}\label{sec:6.7}
 

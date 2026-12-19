@@ -87,17 +87,11 @@
 \usepackage{booktabs}      % \toprule, \midrule, \bottomrule
 \usepackage{array}
 \usepackage{xltabular}     % tabularx-Tabellen mit Seitenumbruch
+\usepackage{tikz}          % Klassendiagramm
+\usetikzlibrary{positioning,arrows.meta,shapes.multipart}
 
 % von pandoc erzeugte Listen
 \providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
-
-% Markierung offener Punkte: \offen{Messwert einfügen}
-% Zum Finden aller Stellen im Editor nach "\offen{" suchen.
-\newcommand{\offen}[1]{\textcolor{red}{\textbf{[#1]}}}
-
-% Platzhalter für noch fehlende Abbildungen
-\newcommand{\platzhalter}[1]{%
-  \fbox{\parbox[c][2.5cm][c]{0.8\textwidth}{\centering\offen{#1}}}}
 
 % Unicode-Zeichen aus dem Markdown-Text, die pdfLaTeX nicht kennt
 \DeclareUnicodeCharacter{2212}{\ensuremath{-}}

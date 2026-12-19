@@ -1,36 +1,42 @@
 % !TeX root =../main.tex
 
-% Anhangsplan aus Kapitel 10 der Markdown-Fassung.
-% Quelltexte am besten mit \lstinputlisting[language=C++,caption={...}]{code/datei.cpp} einbinden.
-
-\chapter{Quelltext der Firmware v0.6}
+\chapter{Quelltext der Firmware (Auszug)}
 \label{anh:firmware}
-\offen{Quelltext einfügen: daq\_esp32p4.ino, config.h, daq\_logger.*, measurement\_source.h, temperature\_sensors.*, modbus\_meters.*}
+% Im Anhang kleinere Schrift und engere Zeichenabstände, damit die Zeilen des Quelltexts nicht umbrechen.
+\lstset{basicstyle=\ttfamily\scriptsize, aboveskip=8pt}
 
-\chapter{Inbetriebnahme-Sketch für den Zähler}
-\label{anh:sdm230test}
-\offen{Quelltext einfügen: sdm230\_test.ino}
+Abgedruckt sind die zentralen Dateien der Firmware im Stand vom 18.11.2026. Der vollständige Quelltext mit Netzwerkanbindung, HTTPS-Transport, Testquellen und Testumgebung liegt im Repository \cite{Templogger}. In der Konfigurationsdatei sind die Zugangsdaten des WLAN durch Sternchen ersetzt; sonst sind die Dateien unverändert. Die Versionskennung in der Konfiguration (0.5.0) wurde beim Umstieg auf PlatformIO nicht fortgeschrieben und ist nicht mit der Zählung der Versionen in Abschnitt~\ref{sec:6.2} zu verwechseln. Verweise wie A.3 oder A.5 in den Kommentaren beziehen sich auf Anhang~A der Schnittstellenbeschreibung \cite{PfenningREADME}, nicht auf diesen Anhang.
 
-\chapter{Archivierte Vorarbeiten}
-\label{anh:archiv}
-\offen{Quelltext einfügen: ethernet\_connection.*, api\_client.*, datenmodell.sql, test\_api\_server.py}
+\section{Einstiegspunkt und Konfiguration}
 
-\chapter{Entwurf der ESPHome-Gerätekonfiguration}
-\label{anh:esphome}
-\offen{Konfiguration für Option A einfügen}
+\lstinputlisting[language=C++, caption={\texttt{src/main.cpp}}, label={lst:anh:main}]{code/main.cpp}
 
-Das ESPHome-Package \texttt{energielogger} und der Test-Client von M.~Pfenning werden nicht abgedruckt, sondern zitiert \cite{PfenningPackage}.
+\lstinputlisting[language=C++, caption={\texttt{include/config.h} (WLAN-Zugangsdaten entfernt)}, label={lst:anh:config}]{code/config.h}
 
-\chapter{Registertabelle SDM230}
-\label{anh:register}
-\offen{vollständige Registertabelle einfügen (Auswahl siehe Tabelle~\ref{tab:5.1})}
+\section{Messquellen und Ablaufsteuerung}
+
+\lstinputlisting[language=C++, caption={\texttt{include/measurement\_source.h}}, label={lst:anh:source}]{code/measurement_source.h}
+
+\lstinputlisting[language=C++, caption={\texttt{include/daq\_logger.h}}, label={lst:anh:daqh}]{code/daq_logger.h}
+
+\lstinputlisting[language=C++, caption={\texttt{src/daq\_logger.cpp}}, label={lst:anh:daq}]{code/daq_logger.cpp}
+
+\section{Temperaturfühler}
+
+\lstinputlisting[language=C++, caption={\texttt{src/temperature\_sensors.cpp}}, label={lst:anh:temp}]{code/temperature_sensors.cpp}
+
+\section{Modbus-Zähler}
+
+\lstinputlisting[language=C++, caption={\texttt{src/modbus\_meters.cpp}}, label={lst:anh:modbus}]{code/modbus_meters.cpp}
+
+\section{Plattform-Client und Warteschlange}
+
+\lstinputlisting[language=C++, caption={\texttt{src/energielogger\_client.cpp}}, label={lst:anh:client}]{code/energielogger_client.cpp}
+
+\lstinputlisting[language=C++, caption={\texttt{src/reading\_queue.cpp}}, label={lst:anh:queue}]{code/reading_queue.cpp}
 
 \chapter{Schaltplan in voller Größe}
 \label{anh:schaltplan}
 \begin{center}
 \includegraphics[width=0.8\textheight,height=\textwidth,keepaspectratio,angle=90]{plakat/01_schaltplan}
 \end{center}
-
-\chapter{Messprotokolle}
-\label{anh:messprotokolle}
-\offen{Messprotokolle der Inbetriebnahme und des Dauertests einfügen}

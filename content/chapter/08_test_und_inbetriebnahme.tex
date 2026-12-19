@@ -28,7 +28,7 @@ Für die Energielogger-Schnittstelle stellt Pfenning einen Test-Client bereit, m
 
 Die Inbetriebnahme ging vom Einfachen zum Komplexen, damit sich Fehler eindeutig zuordnen lassen: zuerst das Board allein mit Netzwerk und Zeitsynchronisation, dann ein einzelner Fühler, danach mehrere Fühler auf beiden Bussen, anschließend der Zähler und zuletzt die Anmeldung an der Plattform. Für den Zähler entstand zunächst ein eigener Test-Sketch, der bei ausbleibender Antwort eine Prüfliste der typischen Verdrahtungsfehler ausgibt. Diese Prüfliste ist inzwischen Teil der Firmware (Abschnitt~\ref{sec:6.5}).
 
-Der umfangreichste Test lief mit neun DS18B20 gleichzeitig. Zum Abschluss meldete sich das Gerät an der Plattform an, wurde im Portal eingerichtet und übertrug danach seine Messwerte. Beim Einrichten wird das Gerät einem Gebäude zugeordnet und benannt, und die gemeldeten Sensoren werden übernommen; die Firmware muss dafür nicht neu aufgespielt werden. Ob Werte ankommen, zeigt die Detailansicht des Geräts mit dem letzten Wert je Sensor, den Uploads der letzten Tage und den Diagnosedaten \cite[Kap.~3]{PfenningREADME}. An der Heizungsanlage selbst wurde im Bearbeitungszeitraum noch nicht gemessen; die Montage nach Abschnitt~\ref{sec:5.2} steht noch aus.
+Der umfangreichste Test lief mit neun DS18B20 gleichzeitig. Zum Abschluss meldete sich das Gerät an der Plattform an, wurde im Portal eingerichtet und übertrug danach seine Messwerte. Dazu gehörten auch die Werte des SDM230, die unter den Schlüsseln aus Tabelle~\ref{tab:7.1} ankamen. Beim Einrichten wird das Gerät einem Gebäude zugeordnet und benannt, und die gemeldeten Sensoren werden übernommen; die Firmware muss dafür nicht neu aufgespielt werden. Ob Werte ankommen, zeigt die Detailansicht des Geräts mit dem letzten Wert je Sensor, den Uploads der letzten Tage und den Diagnosedaten \cite[Kap.~3]{PfenningREADME}. An der Heizungsanlage selbst wurde im Bearbeitungszeitraum noch nicht gemessen; die Montage nach Abschnitt~\ref{sec:5.2} steht noch aus.
 
 \section{Stand der Erprobung und Bewertung}\label{sec:8.5}
 
@@ -50,7 +50,7 @@ Tabelle~\ref{tab:8.1} fasst zusammen, wie weit die Anforderungen aus Tabelle~\re
 \bottomrule
 \endlastfoot
 F1 & Versuchsaufbau mit bis zu neun Fühlern; Zuordnung über ROM-Kennung oder Tabelle (Abschnitt~\ref{sec:6.4}) & erfüllt bis neun Fühler, mehr nicht erprobt \\
-F2 & Registertabelle allein in der Konfiguration; Dekodierung in Unit-Tests geprüft & umgesetzt; Abgleich mit dem Zählerdisplay offen \\
+F2 & SDM230 ausgelesen, Werte im Portal angekommen; Registertabelle allein in der Konfiguration; Dekodierung in Unit-Tests geprüft & erfüllt für den SDM230; Abgleich mit dem Display offen \\
 F3 & Unit-Tests und Simulation der Plausibilitätsregeln & erfüllt \\
 F4 & Messung erst nach gültiger Uhrzeit; Uploads von der Plattform angenommen & erfüllt \\
 F5 & Anmeldung, Einrichtung und signierter Upload an der Plattform; Pufferung bis zur Bestätigung (Abschnitt~\ref{sec:7.2}) & erfüllt; langer Netzausfall nicht erprobt \\

@@ -4,25 +4,14 @@
 
 \section{Motivation}\label{sec:1.1}
 
-Wie wirtschaftlich eine Heizungsanlage arbeitet, zeigt sich selten an einem einzelnen Ablesewert. Aussagekräftig sind die Temperaturverläufe an charakteristischen Stellen der Anlage über Tage und Wochen: Vor- und Rücklauf des Wärmeerzeugers und der Heizkreise, Speicher- und Warmwassertemperaturen. Aus der Differenz zwischen Vor- und Rücklauf, der Spreizung, lassen sich Rückschlüsse auf den hydraulischen Abgleich, auf überdimensionierte Pumpen oder auf ein häufiges Takten des Wärmeerzeugers ziehen. Kommt der elektrische Verbrauch der Anlagentechnik hinzu, etwa einer Wärmepumpe oder der Umwälzpumpen, entsteht ein vollständiges Bild des Betriebs, das Betreibern und Vermietern als Grundlage für Optimierung und Abrechnung dient.
+Wie wirtschaftlich eine Heizungsanlage arbeitet, zeigt sich erst an Temperaturverläufen über Tage und Wochen. Aus der Spreizung zwischen Vor- und Rücklauf lassen sich Rückschlüsse auf den hydraulischen Abgleich, überdimensionierte Pumpen oder ein häufiges Takten des Wärmeerzeugers ziehen; zusammen mit dem Stromverbrauch der Anlagentechnik entsteht eine Grundlage für Optimierung und Abrechnung. Viele Bestandsanlagen zeichnen solche Werte nicht auf; hier setzen kostengünstige Datenerfassungssysteme (englisch \emph{Data Acquisition}, DAQ) auf Basis von Mikrocontrollern an. Erfasst wird nur die zentrale Gebäudetechnik im Technikraum; Mieter melden ihren Stromverbrauch weiterhin selbst.
 
-Viele Bestandsanlagen bieten eine solche Aufzeichnung nicht. Heizungsregler zeigen Messwerte meist nur als Momentaufnahme im Display an. Hier setzen kostengünstige Datenerfassungssysteme (englisch \emph{Data Acquisition}, DAQ) auf Basis von Mikrocontrollern an: Ein kleines netzwerkfähiges Gerät liest digitale Temperaturfühler und elektronische Energiezähler aus und schickt die Werte an einen Server, der sie speichert und auswertbar macht. Die Erfassung betrifft dabei ausschließlich die zentrale Gebäudetechnik im Technikraum. Mieter melden ihren Stromverbrauch weiterhin online, etwa als Zählerstand zu einem Stichtag.
+Viele Heizungskeller sind zudem nur über einen LTE-Router ohne öffentliche IP-Adresse angebunden, sodass das Gerät seine Daten selbst aktiv senden muss. Dieses Push-Prinzip setzt bereits das Open-Source-Projekt \emph{gas\_logger} um, das der Aufgabenstellung beilag \cite{Aufgabe}.
 
-Eine Randbedingung prägt die gesamte Architektur: Viele Heizungskeller haben keinen Internetanschluss mit eigener öffentlicher IP-Adresse, sondern sind über einen LTE-Router angebunden. Ein Server kann ein solches Gerät nicht von außen erreichen. Das Messgerät muss seine Daten deshalb selbst aktiv an einen öffentlich erreichbaren Server senden. Dieses Push-Prinzip ist bereits im Open-Source-Projekt \emph{gas\_logger} umgesetzt, das der Aufgabenstellung als Ausgangspunkt beilag \cite{Aufgabe}.
+\section{Zielsetzung und Aufbau der Arbeit}\label{sec:1.2}
 
-\section{Zielsetzung}\label{sec:1.2}
+Ziel ist ein funktionsfähiger Prototyp, der die Temperaturen einer Heizungsanlage über 1-Wire-Fühler DS18B20 und die Werte eines Modbus-Stromzählers Eastron SDM230 zyklisch erfasst, prüft, mit Zeitstempel versieht und gesichert an einen Server überträgt, der sie speichert und darstellt. Als Rechner dient das bereitgestellte Board Waveshare ESP32-P4-WIFI6-POE-ETH mit Ethernet und PoE.
 
-Ziel der Arbeit ist ein funktionsfähiger Prototyp eines Datenerfassungssystems, das die Temperaturen einer Heizungsanlage über digitale 1-Wire-Fühler vom Typ DS18B20 und die Mess- und Verbrauchswerte eines Modbus-Stromzählers (Eastron SDM230) zyklisch erfasst. Die Werte sollen auf Plausibilität geprüft, mit einem gültigen Zeitstempel versehen und gesichert über das Internet an einen Server übertragen, dort dauerhaft gespeichert und in einem Webportal dargestellt werden. Als Rechner dient ein vom Betreuer bereitgestelltes Board Waveshare ESP32-P4-WIFI6-POE-ETH mit kabelgebundenem Ethernet und Power over Ethernet (PoE).
+Weil drei parallele Studienarbeiten auf Wunsch des Betreuers die gemeinsame Plattform \enquote{Energielogger} eines Kommilitonen nutzen \cite{PfenningREADME}, gehören Datenannahme und Speicherung nicht mehr zu dieser Arbeit. Ihr Schwerpunkt liegt auf dem Messgerät mit Verdrahtung, Messtechnik, Firmware und Plattformanbindung sowie auf der Darstellung der Messwerte.
 
-Während der Bearbeitung hat sich der Rahmen verändert. Auf Wunsch des Betreuers nutzen drei parallel laufende Studienarbeiten eine gemeinsame Serverplattform, den \enquote{Energielogger}, die ein Kommilitone entwickelt \cite{PfenningREADME}. Datenannahme und Speicherung sind damit nicht mehr Teil dieser Arbeit. Der Schwerpunkt liegt auf dem Messgerät, also auf Verdrahtung, Messtechnik, Firmware und Anbindung an die Plattform, sowie auf der Darstellung der Messwerte.
-
-\section{Aufbau der Arbeit}\label{sec:1.3}
-
-Kapitel~\ref{sec:2} gibt die Aufgabenstellung wieder und grenzt die eigenen Beiträge von den Beiträgen anderer ab. Kapitel~\ref{sec:3} erläutert die technischen Grundlagen von 1-Wire, RS485 und Modbus bis zur gesicherten Übertragung. Kapitel~\ref{sec:4} leitet daraus die Anforderungen und das Systemkonzept ab. Kapitel~\ref{sec:5} beschreibt Hardware und Verdrahtung, Kapitel~\ref{sec:6} die selbst entwickelte Firmware und Kapitel~\ref{sec:7} die Anbindung an die Plattform. Kapitel~\ref{sec:8} dokumentiert die Verifikation ohne und mit Hardware, Kapitel~\ref{sec:9} fasst die Ergebnisse zusammen. Abbildung~\ref{fig:1} zeigt den Datenfluss im Überblick.
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=0.8\textwidth]{plakat/07_datenfluss_haus_cloud}
-\caption[Datenfluss vom Heizungskeller zum Portal]{Datenfluss vom Heizungskeller zum Portal: messen, prüfen und puffern, gesichert senden, speichern, anzeigen.}
-\label{fig:1}
-\end{figure}
+Kapitel~\ref{sec:2} gibt die Aufgabenstellung wieder, Kapitel~\ref{sec:3} erläutert die Grundlagen, Kapitel~\ref{sec:4} leitet Anforderungen und Konzept ab. Die Kapitel~\ref{sec:5} bis~\ref{sec:7} beschreiben Hardware, Firmware und Plattformanbindung, Kapitel~\ref{sec:8} die Verifikation; Kapitel~\ref{sec:9} fasst zusammen.

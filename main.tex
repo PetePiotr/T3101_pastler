@@ -42,6 +42,10 @@
 
 % Abstract
 \input{content/abstract}
+% alle Abkürzungen und Glossareinträge ausgeben, auch ohne \gls im Text.
+% Steht hier, weil die dabei geschriebenen Dateieinträge sonst vor dem
+% Abkürzungsverzeichnis eine leere Seite erzeugen.
+\glsaddall
 \newpage
 
 % only page number in footer
@@ -65,8 +69,6 @@
 
 % Acronyms
 \cleardoublepage
-% alle Abkürzungen und Glossareinträge ausgeben, auch ohne \gls im Text
-\glsaddall
 \printglossary[type=acronym, title={\acronymsPhrase}, style=index]
 
 % List of Figures
@@ -104,8 +106,6 @@
 
 \cleardoublepage
 \begin{spacing}{1.175}
-    % alle Einträge aus bibliographie.bib ausgeben, auch die nicht zitierten
-    \nocite{*}
     \printbibliography[title=Literaturverzeichnis]
 \end{spacing}
 

@@ -1,246 +1,61 @@
 %!TEX root = ../../main.tex
-% Automatisch aus studienarbeit/04_Anforderungen_und_Konzept.md erzeugt, danach frei editierbar.
 
-\hypertarget{sec:4}{%
-\chapter{Anforderungen und Systemkonzept}\label{sec:4}}
+\chapter{Anforderungen und Systemkonzept}\label{sec:4}
 
-\hypertarget{sec:4.1}{%
-\section{Funktionale Anforderungen}\label{sec:4.1}}
+\section{Anforderungen}\label{sec:4.1}
 
-Aus der Aufgabenstellung (Kapitel~\ref{sec:2.1}), der Abgrenzung der Beiträge (Kapitel~\ref{sec:2.4}) und den Vorgaben der Plattform Energielogger \cite{PfenningREADME} ergeben sich die folgenden funktionalen Anforderungen. Die Kennungen werden in Kapitel~\ref{sec:8} zur Bewertung wieder aufgegriffen.
+Aus der Aufgabenstellung, der Abgrenzung der Beiträge und den Vorgaben der Plattform \cite[Anhang~A]{PfenningREADME} ergeben sich die Anforderungen in Tabelle~\ref{tab:4.1}.
 
 \begingroup\small
-\begin{xltabular}{\textwidth}{l >{\raggedright\arraybackslash\hsize=1.32\hsize}X >{\raggedright\arraybackslash\hsize=0.68\hsize}X}
-\caption{Funktionale Anforderungen \label{tab:4.1}}\\
+\begin{xltabular}{\textwidth}{l >{\raggedright\arraybackslash\hsize=1.45\hsize}X >{\raggedright\arraybackslash\hsize=0.55\hsize}X}
+\caption{Funktionale (F) und nicht-funktionale (N) Anforderungen} \label{tab:4.1}\\
 \toprule
 \textbf{Nr.} & \textbf{Anforderung} & \textbf{Herkunft} \\
 \midrule
 \endfirsthead
-\multicolumn{3}{l}{\footnotesize\emph{Fortsetzung}}\\
 \toprule
 \textbf{Nr.} & \textbf{Anforderung} & \textbf{Herkunft} \\
 \midrule
 \endhead
 \bottomrule
 \endlastfoot
-F1 & Das Gerät erfasst mindestens 12 Temperaturen über DS18B20-Fühler an einem oder mehreren 1-Wire-Bussen. & Aufgabenstellung \\
-F2 & Jeder Fühler wird eindeutig und dauerhaft einer Messstelle zugeordnet; ein Fühlertausch ist erkennbar. & Schnittstelle A.3 \\
-F3 & Das Gerät liest mindestens einen Modbus-Stromzähler aus: Wirkleistung sowie Zählerstände für Bezug und Einspeisung, zusätzlich Spannung, Strom und Frequenz. & Aufgabenstellung \\
-F4 & Weitere Zähler am selben Bus lassen sich ohne Programmänderung hinzufügen. & Erweiterbarkeit \\
-F5 & Ungültige Messwerte (keine Antwort, CRC-Fehler, physikalisch unplausibel, Einschaltwert) werden erkannt und nicht übertragen. & Zuverlässigkeit \\
-F6 & Jeder Messwert erhält einen Messzeitpunkt in UTC aus einer per SNTP gestellten Uhr. & Schnittstelle A.2 \\
-F7 & Das Gerät meldet sich selbstständig an der Plattform an (Discovery) und speichert die erhaltenen Zugangsdaten dauerhaft. & Schnittstelle A.4, A.6 \\
-F8 & Das Gerät überträgt die Messwerte per HTTPS mit HMAC-Signatur, Zeitstempel und Nonce an die Plattform. & Schnittstelle A.5 \\
-F9 & Messwerte werden zwischengespeichert, bis der Server sie mit HTTP 200 bestätigt; bei vorübergehenden Fehlern wird mit wachsendem Abstand erneut gesendet. & Schnittstelle A.6.3 \\
-F10 & Das Gerät beschreibt jeden Messpunkt (Schlüssel, Messgröße, Einheit, Bus, Adresse, Hersteller, Modell). Zählerstände werden als Gesamtstand gesendet. & Schnittstelle A.3, A.6.4 \\
-F11 & Das Gerät liefert Diagnosedaten (Laufzeit, Reset-Grund, Speicher, Warteschlange, Upload-Zähler). & Schnittstelle A.5 \\
-F12 & Die Temperaturverläufe und der Stromverbrauch werden im Portal grafisch dargestellt. & Abgrenzung A.7 \\
-F13 & Das Gerät ist im Portal konfigurierbar (Zuordnung, Name, Sensoren, Secret, Upload-Intervall), ohne dass es neu programmiert werden muss. & Schnittstelle A.4, Portal \\
+F1 & Erfassung einer konfigurierbaren Zahl von DS18B20-Fühlern an einem oder mehreren 1-Wire-Bussen; eindeutige, dauerhafte Zuordnung jedes Fühlers zu einer Messstelle & Aufgabenstellung, Schnittstelle A.3 \\
+F2 & Auslesen mindestens eines Modbus-Zählers (Zählerstand, Wirkleistung, Spannung, Strom); weitere Zähler und Messgrößen allein über die Konfiguration, ohne Änderung der Programmlogik & Aufgabenstellung \\
+F3 & Erkennen und Verwerfen ungültiger Messwerte (keine Antwort, CRC-Fehler, unplausibel, Einschaltwert) & Zuverlässigkeit \\
+F4 & Zeitstempel in UTC aus einer per SNTP gestellten Uhr & Schnittstelle A.2 \\
+F5 & Selbstständige Anmeldung an der Plattform und signierter Upload per HTTPS; Pufferung bis zur Bestätigung durch den Server & Schnittstelle A.4--A.6 \\
+F6 & Darstellung der Temperatur- und Stromverläufe im Portal & Abgrenzung A.7 \\
+N1 & Betrieb hinter NAT und LTE: alle Verbindungen gehen vom Gerät aus & Aufgabenstellung \\
+N2 & Unbeaufsichtigter Dauerbetrieb über Wochen; Watchdog; Neustarts mit Grund nachvollziehbar & \enquote{zuverlässig}, \enquote{dauerhaft} \\
+N3 & Ausfall eines Fühlers oder Zählers beeinträchtigt die übrigen Messungen nicht & Zuverlässigkeit \\
+N4 & Zertifikatsprüfung bei TLS; Einhaltung der Rate-Limits der Plattform & Schnittstelle A.2 \\
+N5 & Wartbarkeit und Testbarkeit: zentrale Konfiguration, Logik ohne Hardware prüfbar & Weiterentwicklung \\
 \end{xltabular}
 \endgroup
 
-\hypertarget{sec:4.2}{%
-\section{Nicht-funktionale Anforderungen}\label{sec:4.2}}
+\section{Systemarchitektur}\label{sec:4.2}
 
-\begingroup\small
-\begin{xltabular}{\textwidth}{l >{\raggedright\arraybackslash\hsize=1.26\hsize}X >{\raggedright\arraybackslash\hsize=0.74\hsize}X}
-\caption{Nicht-funktionale Anforderungen \label{tab:4.2}}\\
-\toprule
-\textbf{Nr.} & \textbf{Anforderung} & \textbf{Begründung} \\
-\midrule
-\endfirsthead
-\multicolumn{3}{l}{\footnotesize\emph{Fortsetzung}}\\
-\toprule
-\textbf{Nr.} & \textbf{Anforderung} & \textbf{Begründung} \\
-\midrule
-\endhead
-\bottomrule
-\endlastfoot
-N1 & \textbf{Betrieb hinter NAT/LTE:} Das Gerät baut alle Verbindungen ausgehend auf (Push). & Aufgabenstellung, Kapitel~\ref{sec:3.7} \\
-N2 & \textbf{Dauerbetrieb:} Das Gerät läuft unbeaufsichtigt über Wochen; Hänger werden durch einen Watchdog behoben; Neustarts sind mit Grund nachvollziehbar. & „zuverlässig``, „dauerhaft`` \\
-N3 & \textbf{Fehlertoleranz:} Der Ausfall eines Fühlers oder Zählers beeinträchtigt die übrigen Messungen nicht und verlängert den Messzyklus höchstens begrenzt. & Zuverlässigkeit \\
-N4 & \textbf{Sicherheit:} Zertifikatsprüfung bei TLS; das Secret wird nie ausgegeben oder geloggt. & Schnittstelle A.2, A.6.2 \\
-N5 & \textbf{Plattformregeln:} Rate-Limits (höchstens 30 Uploads je 10 min je Gerät), nur erlaubte Endpunkte, eigener User-Agent, jeder POST mit Body. & \cite{PfenningREADME} Kap. 4 \\
-N6 & \textbf{Wartbarkeit:} Alle anpassbaren Werte an einer Stelle; neue Sensorarten ohne Änderung der Ablaufsteuerung. & Studienarbeit, Weiterentwicklung \\
-N7 & \textbf{Testbarkeit:} Logik ohne Hardware auf dem PC prüfbar. & Qualitätssicherung \\
-N8 & \textbf{Elektrische Sicherheit und Störfestigkeit:} Galvanische Trennung zur 230-V-Seite, differenzielle Übertragung, geschirmte Fühlerleitungen. & Einbau im Zählerschrank und Heizraum \\
-N9 & \textbf{Messgenauigkeit:} Temperaturauflösung 0,0625 °C, Genauigkeit im Rahmen der Herstellerangabe (±0,5 °C); Zählerwerte ohne Rundungsverlust. & Auswertung \\
-\end{xltabular}
-\endgroup
-
-\hypertarget{sec:4.3}{%
-\section{Systemarchitektur}\label{sec:4.3}}
-
-Das System gliedert sich in drei Ebenen (Abbildung~\ref{fig:5}):
-
-\begin{enumerate}
-\def\labelenumi{\arabic{enumi}.}
-\tightlist
-\item
-  \textbf{Feldebene:} Zwölf oder mehr DS18B20-Fühler an der Heizungsanlage, verteilt auf zwei 1-Wire-Busse, und ein oder mehrere Energiezähler vom Typ Eastron SDM230 auf der 230-V-Seite, angebunden über RS485.
-\item
-  \textbf{Geräteebene:} Ein Mikrocontroller-Board Waveshare ESP32-P4-WIFI6-POE-ETH im Technikraum. Es steuert den Messzyklus, prüft die Werte auf Plausibilität, stellt seine Uhr per SNTP, puffert die Werte und überträgt sie signiert. Die Netzanbindung erfolgt per Ethernet an einen LTE-Router oder einen vorhandenen Internetanschluss. Die Versorgung erfolgt bevorzugt per PoE über dasselbe Kabel.
-\item
-  \textbf{Serverebene:} Die Plattform Energielogger bei einem kommerziellen Webhoster nimmt die Werte über \texttt{/\allowbreak{}api/\allowbreak{}discovery} und \texttt{/\allowbreak{}api/\allowbreak{}ingest} an, speichert sie in MySQL und stellt sie im Portal dar.
-\end{enumerate}
+Das System gliedert sich in drei Ebenen (Abbildung~\ref{fig:5}). Auf der Feldebene sitzen die DS18B20-Fühler an der Heizungsanlage, verteilt auf mehrere 1-Wire-Busse, und der Energiezähler auf der 230-V-Seite, der über RS485 angebunden ist. Die Geräteebene bildet das ESP32-P4-Board im Technikraum. Es steuert den Messzyklus, prüft die Werte, stellt seine Uhr per SNTP, puffert die Werte und überträgt sie signiert an die Plattform, und zwar über Ethernet, bei dessen Ausfall über WLAN, und weiter über einen LTE-Router oder einen vorhandenen Internetanschluss. Auf der Serverebene nimmt die Plattform Energielogger die Werte an, speichert sie in MySQL und stellt sie im Portal dar.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth,height=0.75\textheight,keepaspectratio]{plakat/02_systemarchitektur}
-\caption[Systemarchitektur]{Systemarchitektur: Das Gerät sendet aktiv über HTTPS (Push) und funktioniert so auch hinter einem LTE-Router ohne feste IP. Ein Modbus-LAN-Gateway ist als Alternative eingezeichnet.}
+\includegraphics[width=0.85\textwidth]{plakat/02_systemarchitektur}
+\caption[Systemarchitektur]{Systemarchitektur: Das Gerät sendet aktiv über HTTPS (Push) und funktioniert so auch hinter einem LTE-Router ohne feste IP-Adresse. Das Modbus-LAN-Gateway ist als Alternative eingezeichnet.}
 \label{fig:5}
 \end{figure}
 
-\begingroup\small
-\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash\hsize=0.81\hsize}X >{\raggedright\arraybackslash\hsize=1.15\hsize}X >{\raggedright\arraybackslash\hsize=1.04\hsize}X}
-\caption{Komponenten und Verantwortlichkeiten \label{tab:4.3}}\\
-\toprule
-\textbf{Komponente} & \textbf{Aufgabe} & \textbf{Verantwortlich} \\
-\midrule
-\endfirsthead
-\multicolumn{3}{l}{\footnotesize\emph{Fortsetzung}}\\
-\toprule
-\textbf{Komponente} & \textbf{Aufgabe} & \textbf{Verantwortlich} \\
-\midrule
-\endhead
-\bottomrule
-\endlastfoot
-DS18B20 und 1-Wire-Busse & Temperaturmessung an der Heizungsanlage & eigene Arbeit \\
-SDM230 und RS485 (oder Gateway) & Strom- und Energiemessung & Aufbau 230-V-Seite: Betreuer; Auslesen: eigene Arbeit \\
-Firmware ESP32-P4 & Messzyklus, Plausibilität, Uhr, Übertragung & eigene Arbeit (Übertragungsmodul ggf. Package von Pfenning, s. 4.5) \\
-Energielogger & Annahme, Speicherung, Benutzer/Rechte, Verbrauchsauswertung & Pfenning \\
-Visualisierung & Temperatur- und Stromverläufe im Portal & eigene Arbeit \\
-\end{xltabular}
-\endgroup
+\section{Zähleranbindung}\label{sec:4.3}
 
-Die Architektur trennt bewusst zwischen \textbf{Erfassung} (Feld- und Geräteebene) und \textbf{Auswertung} (Serverebene). Das Gerät muss keine Kenntnis darüber haben, wie die Werte gespeichert oder dargestellt werden. Es beschreibt seine Messpunkte selbst (Schlüssel, Messgröße, Einheit), und der Server ordnet sie zu. Dadurch kann die Plattform beliebige Gerätetypen der drei Studienarbeiten aufnehmen, ohne für jeden Gerätetyp angepasst zu werden.
+Die Aufgabenstellung nennt das Auslesen über eine Modbus/Ethernet-Schnittstelle mit einem Modbus-LAN-Gateway. Zusätzlich stand ein galvanisch getrennter TTL/RS485-Wandler zur Verfügung, mit dem der Zähler direkt am UART des Mikrocontrollers betrieben werden kann. Die direkte Anbindung über Modbus RTU kommt ohne Netzwerk und ohne Gateway-Konfiguration aus und ist deshalb für die Inbetriebnahme der Messtechnik einfacher. Das Gateway entspricht dagegen dem Wortlaut der Aufgabenstellung, macht Gerät und Zählerschrank räumlich unabhängig und liefert mit den Exception-Codes 0A und 0B eine feinere Fehlerdiagnose \cite{ModbusAP}, bringt aber Netzwerk und Gateway-Einstellungen als zusätzliche Fehlerquellen mit.
 
-\hypertarget{sec:4.4}{%
-\section{Variantenbetrachtung Zähleranbindung: Modbus RTU direkt oder Modbus-LAN-Gateway}\label{sec:4.4}}
+Die Firmware unterstützt beide Wege. Die Klasse für die Zählerauslesung kennt nur die abstrakte Basisklasse \texttt{ModbusClient} der Bibliothek eModbus \cite{eModbus}, hinter der ein RTU- oder ein TCP-Client stehen kann (Abschnitt~\ref{sec:6.5}); welcher Weg genutzt wird, legt ein einziger Eintrag in der Konfiguration fest. Für den Prototyp fiel die Wahl auf die direkte RTU-Anbindung, weil sie bei der Inbetriebnahme die wenigsten Fehlerquellen hat. Bleibt eine Antwort aus, kommen nur Verdrahtung, Baudrate oder Adresse als Ursache in Frage, nicht zusätzlich Netzwerk und Gateway-Einstellungen. Der Weg über das Gateway bleibt als Alternative erhalten, etwa wenn Gerät und Zählerschrank räumlich getrennt sind.
 
-Die Aufgabenstellung nennt ausdrücklich das Auslesen über eine „Modbus/Ethernet-Schnittstelle`` und ein vom Betreuer bereitgestelltes Modbus-LAN-Gateway. Im Laufe der Arbeit stand zusätzlich ein TTL/RS485-Wandler zur Verfügung, mit dem der Zähler direkt am Mikrocontroller betrieben werden kann. Beide Wege wurden in der Firmware umgesetzt (Version 0.5).
+\section{Firmware-Basis und Übertragungstakt}\label{sec:4.4}
 
-\begingroup\small
-\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash\hsize=0.89\hsize}X >{\raggedright\arraybackslash\hsize=0.94\hsize}X >{\raggedright\arraybackslash\hsize=1.17\hsize}X}
-\caption{Vergleich der Zähleranbindung \label{tab:4.4}}\\
-\toprule
-\textbf{Kriterium} & \textbf{Variante 1: RS485 direkt (Modbus RTU)} & \textbf{Variante 2: Modbus-LAN-Gateway (Modbus TCP)} \\
-\midrule
-\endfirsthead
-\multicolumn{3}{l}{\footnotesize\emph{Fortsetzung}}\\
-\toprule
-\textbf{Kriterium} & \textbf{Variante 1: RS485 direkt (Modbus RTU)} & \textbf{Variante 2: Modbus-LAN-Gateway (Modbus TCP)} \\
-\midrule
-\endhead
-\bottomrule
-\endlastfoot
-Hardware & TTL/RS485-Wandler (wenige Euro), 3--4 Adern zum Zähler & Gateway mit eigener Versorgung, Netzwerkport im Zählerschrank \\
-Leitungsweg & RS485-Leitung vom Zählerschrank zum ESP & Ethernet vom Gateway zum Switch; ESP und Zählerschrank räumlich unabhängig \\
-Konfiguration & Baudrate/Parität im ESP wie am Zähler & Zusätzlich IP-Adresse, Port, serielle Parameter im Gateway \\
-Fehlerquellen & A/B vertauscht, TX/RX vertauscht, Baudrate & wie links, zusätzlich Netzwerk und Gateway-Konfiguration \\
-Fehlerdiagnose & Timeout & Timeout oder Gateway-Exceptions 0A/0B (feiner) \\
-Galvanische Trennung & durch den Wandler & durch das Gateway \\
-Bezug zur Aufgabenstellung & Abweichung von „Modbus/Ethernet`` & erfüllt den Wortlaut \\
-Aufwand in der Firmware & \texttt{ModbusClientRTU} + UART & \texttt{ModbusClientTCP} + Netzwerk \\
-\end{xltabular}
-\endgroup
+Für die Anbindung an die Plattform kamen zwei Wege in Frage. Bei Option~A wird das Gerät mit ESPHome konfiguriert, und die Übertragung übernimmt das Package von Pfenning, das Anmeldung, Speicherung des Secrets, Warteschlange und Signatur bereits umsetzt \cite{PfenningPackage}. Bei Option~B wird die eigene, objektorientierte Firmware (Kapitel~\ref{sec:6}) um einen eigenen Client für die Schnittstelle erweitert.
 
-\textbf{Bewertung.} Für die Inbetriebnahme der Messtechnik ist die direkte RTU-Anbindung einfacher, weil sie ohne Netzwerk und ohne Gateway-Konfiguration auskommt. Sie wurde deshalb in Version 0.6 aktiv geschaltet. Da die Klasse \texttt{ModbusMeters} nur die abstrakte Basisklasse \texttt{ModbusClient} der Bibliothek eModbus kennt (Kapitel~\ref{sec:6.6}), kann sie ohne Änderung mit einem TCP-Client betrieben werden. Die Entscheidung für den Prototyp ist damit eine Frage der Konfiguration, nicht der Software-Architektur.
+Umgesetzt wurde Option~B, aus drei Gründen. Erstens lag die Messtechnik mit Plausibilitätsprüfung, Registerdekodierung und Fehlerbehandlung bereits als getestete Klassen vor; unter ESPHome hätte sie mit dessen Komponenten neu aufgebaut werden müssen. Zweitens war die Unterstützung des ESP32-P4 in ESPHome noch jung. Sie kam mit Version~2025.6 hinzu und wurde dort ausdrücklich als noch in Arbeit bezeichnet \cite{ESPHome2025.6}; die Kombination aus P4, Ethernet und Package war nicht erprobt. Drittens erlaubt die eigene Firmware eine Warteschlange im PSRAM mit \num{20000}~Werten statt der 600~Werte des Package \cite{PfenningPackage}, sodass das Gerät deutlich längere Netzausfälle ohne Datenverlust überbrückt. Der Preis ist, dass die Übertragungslogik ein zweites Mal entsteht und genau der Schnittstelle folgen muss. Wie das umgesetzt ist, beschreibt Kapitel~\ref{sec:7}.
 
-\begin{quote}
-\offen{ergänzen, offen} Endgültige Entscheidung und Begründung: Welcher Weg wird im Prototyp genutzt? Falls das Gateway eingesetzt wird: Modell, IP-Konfiguration, serielle Parameter. Falls RTU direkt: kurze Begründung der Abweichung vom Wortlaut der Aufgabenstellung (z. B. in Absprache mit dem Betreuer).
-\end{quote}
+Messen und Senden laufen in der Firmware unabhängig voneinander. Den Messabstand legt die Konfiguration fest, den Sendeabstand gibt der Server bei der Anmeldung vor, standardmäßig \SI{15}{\minute} \cite[Anhang~A.1, A.4]{PfenningREADME}. Die Schnittstelle empfiehlt, Temperaturen und Leistung alle ein bis fünf Minuten zu messen und Zählerstände einmal je Viertelstunde \cite[Anhang~A.3]{PfenningREADME}. Im Betrieb misst und sendet das Gerät alle \SI{15}{\minute}. Das genügt, weil sich Rohrtemperaturen nur träge ändern; einzelne Brennerstarts lassen sich so allerdings nicht auflösen. Für die Inbetriebnahme lässt sich der Messabstand verkürzen, damit Änderungen schnell sichtbar werden.
 
-\hypertarget{sec:4.5}{%
-\section{Variantenbetrachtung Firmware-Basis: ESPHome-Package oder eigene Firmware}\label{sec:4.5}}
-
-Für die Anbindung an die Plattform stehen zwei Wege zur Verfügung. Die Entscheidung ist mit dem Betreuer und mit Martin Pfenning abzustimmen.
-
-\textbf{Option A: ESPHome mit Package \texttt{energielogger}.} Die Gerätekonfiguration wird als ESPHome-YAML geschrieben. Ethernet, SNTP, 1-Wire (\texttt{one\_\allowbreak{}wire}, \texttt{dallas\_\allowbreak{}temp}) und Modbus (\texttt{uart}, \texttt{modbus}, \texttt{sdm\_\allowbreak{}meter} oder \texttt{modbus\_\allowbreak{}controller}) sind als fertige Komponenten verfügbar. Die Übertragung übernimmt das Package \texttt{energielogger} von Pfenning, das Anmeldung, dauerhafte Speicherung des Secrets, Warteschlange, Signatur und Diagnose bereits umsetzt. Das Gerät muss nur seine Sensoren beschreiben (\texttt{el::\allowbreak{}sensor(\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{})}) und Werte melden (\texttt{el::\allowbreak{}add\_\allowbreak{}reading(\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{})}).
-
-\textbf{Option B: Eigene Arduino-Firmware erweitern.} Die objektorientierte Firmware der Version 0.6 bleibt erhalten und wird um einen eigenen Client für die Energielogger-Schnittstelle ergänzt: Zustandsautomat für die Anmeldung, Speicherung in NVS, HMAC über mbedTLS, Nonce, Warteschlange und Fehlerbehandlung nach den Tabellen der Schnittstelle.
-
-\begingroup\small
-\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash\hsize=1.08\hsize}X >{\raggedright\arraybackslash\hsize=0.98\hsize}X >{\raggedright\arraybackslash\hsize=0.94\hsize}X}
-\caption{Vergleich der Firmware-Basis \label{tab:4.5}}\\
-\toprule
-\textbf{Kriterium} & \textbf{Option A: ESPHome + Package} & \textbf{Option B: eigene Firmware} \\
-\midrule
-\endfirsthead
-\multicolumn{3}{l}{\footnotesize\emph{Fortsetzung}}\\
-\toprule
-\textbf{Kriterium} & \textbf{Option A: ESPHome + Package} & \textbf{Option B: eigene Firmware} \\
-\midrule
-\endhead
-\bottomrule
-\endlastfoot
-Implementierungsaufwand & gering & hoch \\
-Reife der Übertragungslogik & von Pfenning getestet, gleiche Basis wie die anderen Geräte & neu, Fehlerrisiko bei Signatur und Zustandslogik \\
-Erfüllung A.6.3 (puffern bis 200) & erfüllt & Warteschlange muss neu eingeführt werden \\
-Eigener Anteil & Konfiguration, Inbetriebnahme, Messtechnik, Visualisierung & zusätzlich Firmware-Architektur und Client \\
-Plausibilitätsprüfung (85-°C-Regel) & als Lambda-Filter nachzubilden & vorhanden und getestet \\
-Abhängigkeit & ESPHome-Unterstützung für P4, Ethernet IP101, \texttt{one\_\allowbreak{}wire} über GPIO & Arduino-Core 3.x, Bibliotheken bereits geprüft \\
-Ungeprüft & P4 + Ethernet + Package, \texttt{one\_\allowbreak{}wire} auf P4, Einheit der Energie (Wh/kWh) & PlatformIO-Build, eigener Client \\
-\end{xltabular}
-\endgroup
-
-\textbf{Bewertung.} Option A minimiert das Risiko für den Prototyp und nutzt die Arbeit der gemeinsamen Plattform konsequent. Option B maximiert den eigenständigen, gut abgrenzbaren Anteil der Arbeit, verdoppelt aber die Übertragungslogik. Ein sinnvoller Mittelweg kann darin bestehen, die eigene Firmware als Referenz und Testwerkzeug für die Messtechnik beizubehalten (Inbetriebnahme, Plausibilitätsregeln, Dekodierung) und den Prototyp für den Dauertest mit Option A zu betreiben, wobei die eigenen Prüfregeln als ESPHome-Filter übernommen werden.
-
-\begin{quote}
-\offen{ergänzen, offen} Getroffene Entscheidung, Datum, Begründung und Auswirkung auf Kapitel~\ref{sec:6} und \ref{sec:7}.
-\end{quote}
-
-\hypertarget{sec:4.6}{%
-\section{Mess- und Übertragungstakt}\label{sec:4.6}}
-
-Die Versionen 0.3 bis 0.6 der eigenen Firmware lesen alle Werte im 10-s-Takt. Für die Inbetriebnahme ist das sinnvoll, weil Änderungen schnell sichtbar werden. Für den Betrieb an der Plattform gelten andere Randbedingungen:
-
-\begin{itemize}
-\tightlist
-\item
-  Die Plattform erlaubt höchstens 30 Uploads in 10 Minuten je Gerät und erwartet standardmäßig einen Upload alle 15 Minuten (\texttt{interval\_\allowbreak{}s} = 900 s).
-\item
-  Empfohlen werden Temperaturen und Leistung alle 1--5 Minuten, Zählerstände einmal je 15 Minuten \cite[A.3]{PfenningREADME}.
-\item
-  Ein Upload darf höchstens 500 Werte enthalten.
-\end{itemize}
-
-Daraus ergibt sich folgende Festlegung (vorläufig, siehe offene Punkte):
-
-\begingroup\small
-\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash\hsize=1.19\hsize}X >{\raggedright\arraybackslash\hsize=0.92\hsize}X >{\raggedright\arraybackslash\hsize=0.89\hsize}X}
-\caption{Vorläufige Festlegung von Mess- und Upload-Takt \label{tab:4.6}}\\
-\toprule
-\textbf{Größe} & \textbf{Messtakt} & \textbf{Upload} \\
-\midrule
-\endfirsthead
-\multicolumn{3}{l}{\footnotesize\emph{Fortsetzung}}\\
-\toprule
-\textbf{Größe} & \textbf{Messtakt} & \textbf{Upload} \\
-\midrule
-\endhead
-\bottomrule
-\endlastfoot
-12 Temperaturen & 60 s & gesammelt alle 900 s \\
-Wirkleistung & 60 s & gesammelt alle 900 s \\
-Zählerstände Bezug/Einspeisung & 900 s (bzw. 60 s, wenn ein feinerer Verlauf gewünscht ist) & gesammelt alle 900 s \\
-Spannung, Strom, Frequenz & 60--300 s, optional & gesammelt alle 900 s \\
-\end{xltabular}
-\endgroup
-
-Bei 14 Werten je Minute fallen je Upload-Intervall von 15 Minuten etwa 210 Werte an. Das liegt unter der Grenze des Servers von 500 Werten je Upload. \textbf{Für Option A ergibt sich daraus jedoch ein Engpass:} Das Package sendet je Anfrage höchstens \texttt{MAX\_\allowbreak{}PER\_\allowbreak{}REQUEST} = 100 Werte und plant nach einem erfolgreichen Upload den nächsten erst nach \texttt{interval\_\allowbreak{}s} ein (Quelltext \texttt{energielogger.\allowbreak{}h}, Funktion \texttt{on\_\allowbreak{}upload\_\allowbreak{}response}). Mit 900 s Intervall können so höchstens 100 Werte je 15 Minuten abfließen. Bei 210 neuen Werten wächst die Warteschlange um etwa 110 Werte je Intervall und erreicht nach rund 1,5 Stunden ihre Obergrenze von 600 Werten; danach gehen die ältesten Werte verloren (\texttt{dropped}). Diese Abschätzung beruht auf dem Lesen des Quelltexts und ist bei der Inbetriebnahme zu bestätigen \offen{prüfen}.
-
-Mögliche Abhilfen, die mit Pfenning abzustimmen sind:
-
-\begin{enumerate}
-\def\labelenumi{\arabic{enumi}.}
-\tightlist
-\item
-  Temperaturen nur alle 2--3 Minuten in die Warteschlange aufnehmen (\texttt{min\_\allowbreak{}gap\_\allowbreak{}s} = 120--180 s). Bei 12 Temperaturen alle 180 s und 2 Leistungs-/Energiewerten ergibt das etwa 70--90 Werte je 15 Minuten.
-\item
-  Das Upload-Intervall serverseitig für dieses Gerät verkürzen (z. B. \texttt{interval\_\allowbreak{}s} = 300 s). Das bleibt mit 2 Uploads je 10 Minuten weit unter dem Rate-Limit von 30.
-\item
-  Im Package nach einem erfolgreichen Upload sofort weitersenden, solange die Warteschlange mehr als \texttt{MAX\_\allowbreak{}PER\_\allowbreak{}REQUEST} Werte enthält (Änderung an der Fremdleistung, nur in Absprache).
-\end{enumerate}
-
-Mit 14 Messgrößen im 60-s-Takt ergeben sich etwa 20 160 Werte pro Tag (Kapitel~\ref{sec:7.6}).
+Je Messung fallen bei $n$ Fühlern und $m$ Zählergrößen $n+m$ Werte an, mit neun Fühlern wie im Versuchsaufbau und den vier Größen aus Tabelle~\ref{tab:7.1} also 13, mit zwölf Fühlern 16. Ein Upload darf höchstens 500 Werte enthalten \cite[Anhang~A.2]{PfenningREADME}. Die Firmware sendet höchstens 300 je Anfrage und bleibt damit auch beim Abbau eines Rückstaus sicher unter dieser Grenze. Fällt das Netz aus, reicht die Warteschlange mit \num{20000}~Werten selbst bei 16~Werten je Viertelstunde für rund 13~Tage.

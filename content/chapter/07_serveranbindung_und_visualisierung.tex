@@ -1,476 +1,79 @@
 %!TEX root = ../../main.tex
-% Automatisch aus studienarbeit/07_Serveranbindung_und_Visualisierung.md erzeugt, danach frei editierbar.
 
-\hypertarget{sec:7}{%
-\chapter{Anbindung an den Energielogger, Datenhaltung und Visualisierung}\label{sec:7}}
+\chapter{Anbindung an die Plattform und Visualisierung}\label{sec:7}
 
-Dieses Kapitel beschreibt, wie die Messwerte vom Gerät zur Plattform gelangen, wie sie dort gespeichert werden und wie sie dargestellt werden. Plattform, Schnittstelle und ESPHome-Package sind \textbf{Fremdleistung von Martin Pfenning} \cite{PfenningREADME}. Sie werden hier zusammengefasst, soweit sie für den eigenen Teil nötig sind. Eigene Beiträge in diesem Kapitel sind die Sensorbeschreibung des Geräts (7.3), die Einbindung bzw. der eigene Client (7.4), die Vorarbeit zum Datenmodell (7.5), die Abschätzung der Datenmengen (7.6) und die Visualisierung (7.7).
+Plattform, Schnittstelle und ESPHome-Package sind Fremdleistungen von Martin Pfenning \cite{PfenningREADME, PfenningPackage}. Abschnitt~\ref{sec:7.1} fasst sie zusammen, soweit es für den eigenen Teil nötig ist. Die folgenden Abschnitte beschreiben den eigenen Client in der Firmware, die eigene Vorarbeit und das Konzept für die Darstellung der Messwerte.
 
-\hypertarget{sec:7.1}{%
-\section{Plattform Energielogger (Fremdleistung)}\label{sec:7.1}}
+\section{Plattform Energielogger}\label{sec:7.1}
 
-Der Energielogger ist eine Webanwendung auf Basis von Laravel 13 (PHP 8.5) mit einer MySQL-8.0-Datenbank, die bei einem kommerziellen Shared-Hosting-Anbieter betrieben wird. Die Basis-URL lautet \texttt{https:/\allowbreak{}/\allowbreak{}portal.\allowbreak{}energielogger.\allowbreak{}de}; die Geräteschnittstelle liegt unter \texttt{/\allowbreak{}api}. Das Portal bietet Vermietern eine Verwaltung von Gebäuden, Wohnungen, Zählern und Geräten (\emph{Gateways}) sowie Verbrauchsauswertungen. Mieter sehen die Werte ihrer eigenen Wohnung; ihre Stromdaten reichen sie online ein, eine laufende Übertragung aus den Wohnungen findet nicht statt. Die Mandantentrennung sorgt dafür, dass jeder Vermieter nur seine eigenen Gebäude sieht.
+Der Energielogger ist eine Laravel-Anwendung mit MySQL-Datenbank, die bei einem kommerziellen Webhoster läuft \cite[Kap.~1]{PfenningREADME}. Vermieter verwalten dort Gebäude, Wohnungen, Zähler und Geräte und erhalten Verbrauchsauswertungen; eine Mandantentrennung stellt sicher, dass jeder nur seine eigenen Gebäude sieht. Die Plattform muss die Sensorart eines Geräts nicht vorher kennen. Jedes Gerät beschreibt seine Messpunkte selbst, sodass die Geräte aller drei Studienarbeiten dieselbe Schnittstelle nutzen.
 
-Die Plattform folgt wie gas\_logger dem Push-Prinzip. Ein Gerät durchläuft dabei vier Schritte:
+Nach der Anmeldung ist das Gerät vollständig im Portal konfigurierbar, ohne neu programmiert zu werden. Es wird einem Gebäude zugeordnet und benannt, gemeldete Sensoren werden übernommen oder ignoriert, und das Secret kann erneuert werden \cite[Kap.~3]{PfenningREADME}. Zum Schutz der Plattform gelten außerdem Rate-Limits, etwa höchstens 30 Uploads in zehn Minuten je Gerät, und Größengrenzen von 500 Werten je Upload \cite[Kap.~4, Anhang~A.2]{PfenningREADME}.
 
-\begin{enumerate}
-\def\labelenumi{\arabic{enumi}.}
-\tightlist
-\item
-  Es meldet sich mit einer Anmeldung (\emph{Discovery}) bei der Plattform.
-\item
-  Ein Vermieter richtet es im Portal ein, ordnet es einem Gebäude zu und übernimmt seine Sensoren.
-\item
-  Das Gerät erhält einmalig ein eigenes Secret.
-\item
-  Ab dann sendet es signierte Uploads, standardmäßig alle 15 Minuten.
-\end{enumerate}
+\section{Eigener Client: Anmeldung und signierter Upload}\label{sec:7.2}
 
-Ein Kerngedanke der Plattform ist, dass sie die Sensorart eines Geräts vorher nicht kennen muss. Das Gerät beschreibt jeden seiner Messpunkte selbst; die Plattform legt die Sensoren daraufhin an. Dadurch können die Geräte der drei Studienarbeiten (wM-Bus-Zähler, 1-Wire-Fühler, Modbus-Zähler) dieselbe Schnittstelle verwenden.
+Die Klasse \texttt{EnergieloggerClient} setzt die Schnittstelle als Zustandsautomat mit drei Phasen um: Anmelden, Warten auf die Einrichtung und Betrieb (Abbildung~\ref{fig:4}). Beim ersten Start erzeugt sie aus 32 Bytes des Hardware-Zufallsgenerators ein Claim-Token und legt es im NVS ab. Damit meldet sich das Gerät bei der Plattform an. Sein Name besteht aus einem festen Präfix und den letzten drei Bytes der MAC-Adresse; mitgesendet werden die MAC-Adresse, die Firmware-Version und die Beschreibung aller Sensoren \cite[Anhang~A.4]{PfenningREADME}. Der Server antwortet zunächst mit \enquote{pending}, und das Gerät fragt im vorgegebenen Abstand nach, wobei es sich mit dem Claim-Token ausweist. Sobald ein Vermieter das Gerät im Portal eingerichtet hat, enthält die Antwort Gateway-Kennung, Secret, Upload-Adresse und Sendeintervall. Das Gerät speichert diese Werte dauerhaft im NVS und muss sich nach einem Neustart nicht erneut anmelden. Das Secret erscheint in keiner Log-Ausgabe.
 
-\textbf{Konfiguration des Geräts im Portal.} Das Gerät ist nach der Anmeldung vollständig im Portal konfigurierbar, ohne dass es neu programmiert werden muss:
+Ein Upload enthält bis zu 300 Werte aus der Warteschlange mit Schlüssel, Messzeitpunkt, Wert und Einheit. Sensoren, deren Beschreibung der Server noch nicht bestätigt hat, werden zusätzlich beschrieben, und ein Block mit Diagnosedaten nennt Laufzeit, Neustartgrund, freien Speicher, Füllstand und Verluste der Warteschlange sowie die Zahl erfolgreicher und fehlgeschlagener Uploads \cite[Anhang~A.5]{PfenningREADME}. In den Headern stehen Gateway-Kennung, Zeitstempel, eine Nonce aus 128 Zufallsbits und die HMAC-SHA256-Signatur über Zeitstempel, Nonce und Body. Entscheidend ist, den Body genau einmal zu serialisieren und exakt diese Bytes zu signieren und zu senden (Listing~\ref{lst:sign}); schon eine andere Reihenfolge der JSON-Felder machte die Signatur ungültig. Für die Signatur nutzt die Firmware die in ESP-IDF enthaltene Bibliothek mbedTLS, für die Prüfung des Serverzertifikats das im Arduino-Core mitgelieferte Bündel von Wurzelzertifikaten.
 
-\begin{itemize}
-\tightlist
-\item
-  Zuordnung zu einem Gebäude und Vergabe eines Namens beim Einrichten,
-\item
-  Übernehmen oder Ignorieren jedes gemeldeten Sensors; neue Sensoren erscheinen am Gateway als „neu``,
-\item
-  Erneuern des Secrets, falls es kompromittiert wurde; das Gerät meldet sich dann selbstständig neu an,
-\item
-  Vorgabe des Upload-Intervalls, das das Gerät als \texttt{interval\_\allowbreak{}s} in der Antwort auf seine Anmeldung erhält,
-\item
-  Wiederverbinden eines zurückgesetzten Geräts (gleiche MAC) mit einem Klick, wobei Name, Gebäude, Sensoren und Werte erhalten bleiben,
-\item
-  Ansicht der letzten Werte, Uploads und Diagnosedaten je Gateway.
-\end{itemize}
+\begin{lstlisting}[language=C++, float=htbp, caption={Signierter Upload (gekürzt)}, label={lst:sign}]
+const size_t   count = min(queue_.size(), cfg_.maxReadingsPerUpload);
+const uint32_t now   = static_cast<uint32_t>(time(nullptr));
+const std::string body = buildUploadBody(count, now, net);  // genau einmal
 
-Da der Server das Gerät nie von sich aus anspricht (Push-Prinzip), wirken diese Einstellungen jeweils mit der nächsten Anfrage des Geräts.
+const std::string timestamp = std::to_string(now);
+const std::string nonce     = randomNonce();                // 128 bit
+const std::string signature =
+    hmacSha256Hex(secret_, timestamp + "\n" + nonce + "\n" + body);
 
-\textbf{Betriebsregeln.} Für Geräte, die gegen das Produktivsystem senden, gelten Regeln, die zum Teil aus der Schutzsoftware des Hosters folgen:
-
-\begingroup\small
-\begin{xltabular}{\textwidth}{l >{\raggedright\arraybackslash\hsize=1.00\hsize}X}
-\caption{Allgemeine Regeln der Schnittstelle (nach \cite{PfenningREADME}, A.2 und Kap. 4) \label{tab:7.1}}\\
-\toprule
-\textbf{Regel} & \textbf{Festlegung} \\
-\midrule
-\endfirsthead
-\multicolumn{2}{l}{\footnotesize\emph{Fortsetzung}}\\
-\toprule
-\textbf{Regel} & \textbf{Festlegung} \\
-\midrule
-\endhead
-\bottomrule
-\endlastfoot
-Transport & nur HTTPS mit Zertifikatsprüfung \\
-Format & JSON (UTF-8), \texttt{Content-Type: application/\allowbreak{}json}; jeder POST braucht einen Body, sonst blockiert die Firewall des Hosters mit 403 \\
-Zeit & Unix-Sekunden UTC; mehr als ±300 s Abweichung → \texttt{401 clock\_\allowbreak{}skew} \\
-Gerätename & Kleinbuchstaben, Ziffern, \texttt{-}, höchstens 31 Zeichen \\
-Grenzen & Upload ≤ 500 Werte und 256 KB; Anmeldung ≤ 64 Sensoren und 64 KB \\
-Rate-Limits & \texttt{/\allowbreak{}api/\allowbreak{}ingest}: 60/min je IP und 30 Uploads je 10 min je Gerät; \texttt{/\allowbreak{}api/\allowbreak{}discovery}: 30/min je IP \\
-Endpunkte & nur \texttt{POST /\allowbreak{}api/\allowbreak{}discovery}, \texttt{GET /\allowbreak{}api/\allowbreak{}discovery/\allowbreak{}\{name\}}, \texttt{POST /\allowbreak{}api/\allowbreak{}ingest}; kein Abrufen anderer Pfade, da die Schutzsoftware die IP sonst sperrt \\
-User-Agent & eigener, z. B. \texttt{pastler-daq/\allowbreak{}0.\allowbreak{}1} \\
-\end{xltabular}
-\endgroup
-
-\hypertarget{sec:7.2}{%
-\section{Schnittstelle Version 1: Anmeldung und signierter Upload}\label{sec:7.2}}
-
-\subsection{\texorpdfstring{Anmeldung (\texttt{/\allowbreak{}api/\allowbreak{}discovery})}{Anmeldung ()}}
-
-Ein neues Gerät erzeugt einmalig ein \textbf{Claim-Token} aus 32 Zufallsbytes (base64url-kodiert) und speichert es dauerhaft im Flash. Wer dieses Token kennt, kann das Secret abholen; der Server speichert nur einen Hash davon.
-
-\begin{enumerate}
-\def\labelenumi{\arabic{enumi}.}
-\tightlist
-\item
-  Das Gerät sendet \texttt{POST /\allowbreak{}api/\allowbreak{}discovery} mit Gerätename (\texttt{device\_\allowbreak{}id}), MAC-Adresse, Firmware-Kennung, Claim-Token und der Liste seiner Sensoren, optional mit aktuellem Wert für die Anzeige beim Einrichten. Der Server antwortet mit \texttt{202 pending} und \texttt{retry\_\allowbreak{}after} = 30 s.
-\item
-  Das Gerät fragt im Abstand von \texttt{retry\_\allowbreak{}after} mit \texttt{GET /\allowbreak{}api/\allowbreak{}discovery/\allowbreak{}\{device\_\allowbreak{}id\}} und dem Header \texttt{X-Claim-Token} nach.
-\item
-  Im Portal richtet ein Vermieter das Gerät ein. Es erscheint unter „Neue Geräte``, wenn Browser und Gerät dieselbe öffentliche IP-Adresse haben, sonst über die Suche nach der MAC-Adresse.
-\item
-  Die nächste Antwort lautet \texttt{200 approved} und enthält \texttt{gateway\_\allowbreak{}id}, \texttt{secret}, \texttt{ingest\_\allowbreak{}url}, \texttt{interval\_\allowbreak{}s} und die übernommenen Sensoren. Das Gerät speichert diese Werte dauerhaft. Bis zum ersten gültigen Upload liefert der Server das Secret bei erneuter Anfrage noch einmal aus, damit eine verlorene Antwort das Gerät nicht aussperrt; danach antwortet er mit \texttt{410}.
-\end{enumerate}
-
-\begingroup\small
-\begin{xltabular}{\textwidth}{l l >{\raggedright\arraybackslash\hsize=1.00\hsize}X}
-\caption{Antworten auf die Anmeldung \label{tab:7.2}}\\
-\toprule
-\textbf{Status} & \textbf{Antwort} & \textbf{Reaktion des Geräts} \\
-\midrule
-\endfirsthead
-\multicolumn{3}{l}{\footnotesize\emph{Fortsetzung}}\\
-\toprule
-\textbf{Status} & \textbf{Antwort} & \textbf{Reaktion des Geräts} \\
-\midrule
-\endhead
-\bottomrule
-\endlastfoot
-202 & \texttt{pending}, \texttt{retry\_\allowbreak{}after} & nach \texttt{retry\_\allowbreak{}after} erneut fragen \\
-200 & \texttt{approved} mit Secret & speichern, ab jetzt Uploads senden \\
-410 & \texttt{unknown} & neu per POST anmelden \\
-410 & \texttt{rejected} & 25 h warten, dann neu anmelden \\
-400/413/422 & \texttt{invalid\_\allowbreak{}…} & Fehler im Gerät; nicht wiederholen, nach 1 h erneut \\
-429 & \texttt{rate\_\allowbreak{}limited}, \texttt{too\_\allowbreak{}many\_\allowbreak{}devices} & 5 min warten \\
-\end{xltabular}
-\endgroup
-
-\subsection{\texorpdfstring{Upload (\texttt{POST /\allowbreak{}api/\allowbreak{}ingest})}{Upload ()}}
-
-Jeder Upload trägt vier Header:
-
-\begingroup\small
-\begin{xltabular}{\textwidth}{l >{\raggedright\arraybackslash\hsize=1.00\hsize}X}
-\caption{Header eines Uploads \label{tab:7.3}}\\
-\toprule
-\textbf{Header} & \textbf{Inhalt} \\
-\midrule
-\endfirsthead
-\multicolumn{2}{l}{\footnotesize\emph{Fortsetzung}}\\
-\toprule
-\textbf{Header} & \textbf{Inhalt} \\
-\midrule
-\endhead
-\bottomrule
-\endlastfoot
-\texttt{X-Gateway-Id} & \texttt{gateway\_\allowbreak{}id} aus der Anmeldung \\
-\texttt{X-Timestamp} & Sendezeit in Unix-Sekunden UTC (±300 s) \\
-\texttt{X-Nonce} & 16--64 Zeichen \texttt{[A-Za-z0-9\_\allowbreak{}-]}, je Gerät nur einmal gültig \\
-\texttt{X-Signature} & Hex-Darstellung von HMAC-SHA256(secret, Zeitstempel + "\textbackslash n" + Nonce + "\textbackslash n" + Body) \\
-\end{xltabular}
-\endgroup
-
-Der Body enthält die \texttt{gateway\_\allowbreak{}id}, optional \texttt{sent\_\allowbreak{}at}, die Liste \texttt{readings} (je Wert \texttt{meter\_\allowbreak{}id}, \texttt{measured\_\allowbreak{}at}, \texttt{value}, \texttt{unit}), optional neue Sensoren unter \texttt{sensors} und optional Diagnosedaten unter \texttt{diagnostics}. Ein gekürztes Beispiel für dieses Gerät:
-
-\begin{lstlisting}
-{"gateway_id": "heizraum",
- "readings": [
-   {"meter_id": "temp_1", "measured_at": 1797000000, "value": 62.375, "unit": "degC"},
-   {"meter_id": "modbus_1.power", "measured_at": 1797000000, "value": 1834.5, "unit": "W"},
-   {"meter_id": "modbus_1.energy", "measured_at": 1797000000, "value": 12345.68, "unit": "kWh"}],
- "diagnostics": {"firmware": "…", "uptime_s": 86400, "reset_reason": "power_on",
-                 "free_heap": 118000, "queue": 0, "dropped": 0, "uploads_ok": 95}}
+const HttpHeader headers[] = {{"X-Gateway-Id", gatewayId_.c_str()},
+                              {"X-Timestamp",  timestamp.c_str()},
+                              {"X-Nonce",      nonce.c_str()},
+                              {"X-Signature",  signature.c_str()}};
+const int code = http_.post(ingestUrl_, headers, 4, body, response);
+handleUploadResponse(code, response, count);
 \end{lstlisting}
 
-(Werte frei gewählt, keine Messwerte.)
+Wie das Gerät auf eine Antwort reagiert, legt die Schnittstelle genau fest \cite[Anhang~A.5, A.6]{PfenningREADME}. Erst wenn der Server mit Status~200 bestätigt, dass er die Werte gespeichert hat, entfernt der Client sie aus der Warteschlange. Bei vorübergehenden Fehlern wie Zeitüberschreitung, Rate-Limit oder Serverfehler bleiben die Werte erhalten, und der nächste Versuch folgt nach 1, 2, 4, 8 und höchstens \SI{15}{\minute}. Lehnt der Server einen Upload als endgültig ungültig ab, verwirft der Client diesen Block, damit er die Warteschlange nicht dauerhaft blockiert. Meldet der Server dreimal in Folge ein ungültiges Secret, meldet sich das Gerät neu an; die gepufferten Werte bleiben dabei erhalten. Hat sich nach einem Netzausfall ein Rückstau gebildet, sendet der Client alle \SI{30}{\second}, bis er abgebaut ist, und bleibt so unter dem Rate-Limit von 30 Uploads in zehn Minuten.
 
-Entscheidend für die Signatur ist, den Body genau einmal zu serialisieren und exakt diese Bytes zu signieren und zu senden. Bereits eine andere Reihenfolge der Felder führt zu \texttt{401 unauthorized}.
+Die Warteschlange ist ein Ringpuffer fester Größe im PSRAM. Ein Eintrag belegt \SI{16}{Byte} für Wert, Messzeitpunkt, Sensorindex und die Zahl der gültigen Stellen; \num{20000} Einträge belegen damit rund \SI{320}{\kilo\byte}, ein Bruchteil des PSRAM. Ist der Puffer voll, wird der älteste Wert verworfen und gezählt, und die Zahl erscheint in den Diagnosedaten. Der Inhalt liegt nur im RAM und geht bei einem Neustart verloren.
+
+\section{Beschreibung der Messpunkte}\label{sec:7.3}
+
+Gegenüber der Plattform wird jeder Messpunkt mit Schlüssel, Messgröße und Einheit beschrieben, ergänzt um Bus, Adresse, Hersteller und Modell. Die Schnittstelle sieht für 1-Wire-Fühler die Schlüssel \texttt{temp\_1}, \texttt{temp\_2} usw. vor, die fest an eine Messstelle gebunden sind \cite[Anhang~A.3]{PfenningREADME}. Wird ein Fühler getauscht, bleibt der Schlüssel gleich, und die neue ROM-ID im Feld \texttt{address} macht den Tausch sichtbar. Die Firmware vergibt diese Schlüssel über die Zuordnungstabelle aus Abschnitt~\ref{sec:6.4}. Modbus-Werte erhalten Schlüssel der Form \texttt{modbus\_<Adresse>.<Größe>}. Welche Register eines Zählertyps unter welchem Schlüssel laufen, führt die Schnittstelle noch als offenen Abstimmungspunkt \cite[Anhang~A.8]{PfenningREADME}; für den SDM230 verwendet die Firmware die Belegung in Tabelle~\ref{tab:7.1}.
 
 \begingroup\small
-\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash\hsize=0.75\hsize}X >{\raggedright\arraybackslash\hsize=0.89\hsize}X >{\raggedright\arraybackslash\hsize=1.36\hsize}X}
-\caption{Antworten auf einen Upload \label{tab:7.4}}\\
+\begin{xltabular}{\textwidth}{l >{\raggedright\arraybackslash}X l l}
+\caption{Schlüssel der SDM230-Werte im Prototyp} \label{tab:7.1}\\
 \toprule
-\textbf{Status} & \textbf{Bedeutung} & \textbf{Reaktion des Geräts} \\
+\textbf{Register} & \textbf{Schlüssel} & \textbf{Einheit} & \textbf{Art} \\
 \midrule
 \endfirsthead
-\multicolumn{3}{l}{\footnotesize\emph{Fortsetzung}}\\
 \toprule
-\textbf{Status} & \textbf{Bedeutung} & \textbf{Reaktion des Geräts} \\
+\textbf{Register} & \textbf{Schlüssel} & \textbf{Einheit} & \textbf{Art} \\
 \midrule
 \endhead
 \bottomrule
 \endlastfoot
-200 & \texttt{ok}, mit \texttt{accepted}, \texttt{duplicates}, \texttt{rejected[]} & gesendete Werte löschen; abgelehnte nicht erneut senden \\
-401 \texttt{clock\_\allowbreak{}skew} & Uhr weicht ab & Werte behalten, später erneut \\
-401 \texttt{unauthorized} & Secret ungültig & Werte behalten; nach dreimal in Folge Secret verwerfen und neu anmelden \\
-409 \texttt{replay} & Nonce bereits benutzt & Werte verwerfen (wurden schon angenommen) \\
-400/413/422 & Fehler im Gerät & Werte verwerfen, Fehler beheben \\
-429, 5xx, Netzfehler & vorübergehend & Werte behalten, erneut nach 1, 2, 4, 8, dann 15 min \\
+0x0048 & \texttt{modbus\_1.energy} & kWh & Zählerstand \\
+0x000C & \texttt{modbus\_1.power} & W & Momentanwert \\
+0x0000 & \texttt{modbus\_1.voltage} & V & Momentanwert \\
+0x0006 & \texttt{modbus\_1.current} & A & Momentanwert \\
 \end{xltabular}
 \endgroup
 
-Der Server antwortet erst, nachdem er die Werte gespeichert hat. Erst bei einer Antwort mit Status 200 darf das Gerät die Werte aus seiner Warteschlange löschen. Einzelne Werte kann der Server trotzdem ablehnen; die Gründe stehen in \texttt{rejected[]}, etwa \texttt{unit\_\allowbreak{}mismatch}, \texttt{invalid\_\allowbreak{}time} oder \texttt{sensor\_\allowbreak{}unassigned}. Letzteres bedeutet, dass ein neu gemeldeter Sensor im Portal noch nicht übernommen wurde, und ist kein Fehler.
+Für Einspeisung und Frequenz sind die Schlüssel \texttt{modbus\_1.energy\_export} und \texttt{modbus\_1.frequency} in der Konfiguration vorbereitet. Zählerstände werden immer als Gesamtstand übertragen, den Verbrauch berechnet der Server aus Differenzen (Abschnitt~\ref{sec:3.1}). Die Einheit eines Werts stammt allein aus der Sensorbeschreibung; einen um den Faktor 1000 zu großen Zählerstand könnte der Server am Wert selbst nicht erkennen. Die Firmware überträgt den Zählerstand deshalb unverändert in der Einheit, in der der Zähler ihn liefert, also in kWh. Auch die Zahl der Stellen folgt der Quelle: Temperaturen gehen als exakte Vielfache von \SI{0,0625}{\kelvin} in die Nachricht, Werte aus Gleitkommaregistern mit sieben gültigen Stellen.
 
-\textbf{Zuordnung.} Existiert im Gebäude des Geräts ein Zähler mit der Nummer aus \texttt{meter\_\allowbreak{}id} (etwa ein Wasserzähler), geht der Wert an diesen Zähler und in die Verbrauchsauswertung. Andernfalls geht er an den gleichnamigen Sensor des Geräts. Temperaturen und Modbus-Werte dieses Projekts landen damit als Sensoren am Gateway.
+Neue Sensoren erscheinen im Portal zunächst als neu und müssen einmal übernommen werden; bis dahin lehnt der Server ihre Werte ab \cite[Kap.~3]{PfenningREADME}. Der Client erkennt diese Ablehnung und gibt einen Hinweis aus, statt sie als Fehler zu behandeln.
 
-Der Ablauf von Anmeldung und Upload ist in Abbildung~\ref{fig:4} (Abschnitt~\ref{sec:3.8}) dargestellt.
+\section{Eigene Vorarbeit: Datenmodell und Test-Empfänger}\label{sec:7.4}
 
-\hypertarget{sec:7.3}{%
-\section{Sensorbeschreibung und Schlüssel für dieses Gerät}\label{sec:7.3}}
+Bevor die gemeinsame Plattform beschlossen war, entstanden ein relationales Datenmodell für MySQL und MariaDB und ein Test-Empfänger in Python. Das Modell trennt die Messwerte nach Sensortyp in Temperatur- und Zählertabellen. Temperaturen werden als \texttt{DECIMAL(7,4)} gespeichert, was Vielfache von \SI{0,0625}{\kelvin} exakt abbildet. Der Primärschlüssel aus Kanal und Zeitstempel verhindert doppelte Einträge und dient zugleich als Index für Zeitbereichsabfragen. Den Tagesverbrauch berechnet eine Abfrage mit der Fensterfunktion \texttt{LAG} als Differenz der Zählerstände am Ende zweier aufeinanderfolgender Tage. Schema und Abfrage wurden in MariaDB mit Testdaten geprüft.
 
-Jeder Messpunkt wird gegenüber der Plattform mit einem Schlüssel (\texttt{key}), einer Messgröße (\texttt{type}) und einer Einheit (\texttt{unit}) beschrieben, optional ergänzt um Bus, Adresse, Hersteller und Modell. Die Schnittstelle legt dafür Konventionen fest:
+Der Test-Empfänger prüft eine Anfrage vollständig, bevor er etwas speichert, speichert in einer Transaktion, ignoriert Duplikate und vergleicht den Schlüssel in konstanter Zeit. Erst nach erfolgreichem Speichern antwortet er mit Status~200. Dieses Prinzip verlangt auch die Plattform, und es ist die Voraussetzung dafür, dass ein Gerät seine Werte nach einer Bestätigung gefahrlos löschen kann. Der Energielogger speichert dagegen alle Werte einheitlich und verlagert die Typinformation in die Sensorbeschreibung.
 
-\begin{itemize}
-\tightlist
-\item
-  \textbf{1-Wire-Fühler:} \texttt{temp\_\allowbreak{}1} \ldots{} \texttt{temp\_\allowbreak{}12}, fest einem Messpunkt zugeordnet. Wird ein Fühler getauscht, bleibt der Schlüssel gleich; die neue ROM-ID in \texttt{address} macht den Tausch sichtbar.
-\item
-  \textbf{Modbus-Werte:} \texttt{modbus\_\allowbreak{}<slave-id>.\allowbreak{}<messgröße>[\_\allowbreak{}<phase>]}, z. B. \texttt{modbus\_\allowbreak{}1.\allowbreak{}energy}.
-\end{itemize}
+\section{Konzept für die Visualisierung}\label{sec:7.5}
 
-Für die Temperaturfühler ergibt sich je Fühler eine Beschreibung wie:
+Das Portal zeigt zu jedem Gerät bisher die Sensoren mit ihrem letzten Wert, die Uploads und die Diagnose, aber keine Verläufe \cite[Kap.~3]{PfenningREADME}. Die Darstellung der Temperatur- und Stromverläufe ist nach der Abgrenzung Teil dieser Arbeit \cite[Anhang~A.7]{PfenningREADME}. Umgesetzt ist sie noch nicht; dieser Abschnitt beschreibt das Konzept. Gefragt sind Temperaturverläufe je Heizkreis, die Spreizung, die Wirkleistung und der Tagesverbrauch in kWh. Die Werte liegen in der Datenbank der Plattform bereits vor, es fehlen eine Abfrage je Zeitraum und eine Diagrammansicht im Portal.
 
-\begin{lstlisting}
-{"key": "temp_1", "type": "temperature", "unit": "degC", "bus": "onewire",
- "address": "28-…", "manufacturer": "Maxim", "model": "DS18B20"}
-\end{lstlisting}
-
-Für den SDM230 wird folgende Belegung vorgeschlagen. Sie ist noch mit Pfenning abzustimmen, weil die Schnittstelle die Modbus-Schlüssel je Zählertyp als offenen Punkt führt \cite[A.8]{PfenningREADME}:
-
-\begingroup\small
-\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash\hsize=1.00\hsize}X l l l l}
-\caption{Vorschlag für die Schlüssel des SDM230 (abzustimmen) \label{tab:7.5}}\\
-\toprule
-\textbf{Register} & \textbf{\texttt{key}} & \textbf{\texttt{type}} & \textbf{\texttt{unit}} & \textbf{Art} \\
-\midrule
-\endfirsthead
-\multicolumn{5}{l}{\footnotesize\emph{Fortsetzung}}\\
-\toprule
-\textbf{Register} & \textbf{\texttt{key}} & \textbf{\texttt{type}} & \textbf{\texttt{unit}} & \textbf{Art} \\
-\midrule
-\endhead
-\bottomrule
-\endlastfoot
-0x0048 Bezug & \texttt{modbus\_\allowbreak{}1.\allowbreak{}energy} & energy & kWh & Zählerstand \\
-0x004A Einspeisung & \texttt{modbus\_\allowbreak{}1.\allowbreak{}energy\_\allowbreak{}export} & energy & kWh & Zählerstand \\
-0x000C Wirkleistung & \texttt{modbus\_\allowbreak{}1.\allowbreak{}power} & power & W & Momentanwert \\
-0x0000 Spannung & \texttt{modbus\_\allowbreak{}1.\allowbreak{}voltage} & voltage & V & Momentanwert \\
-0x0006 Strom & \texttt{modbus\_\allowbreak{}1.\allowbreak{}current} & current & A & Momentanwert \\
-0x0046 Frequenz & \texttt{modbus\_\allowbreak{}1.\allowbreak{}frequency} & other & Hz & Momentanwert \\
-\end{xltabular}
-\endgroup
-
-Zwei Festlegungen der Schnittstelle sind für die Auswertung wichtig. Erstens werden \textbf{Zählerstände immer als Gesamtstand} übertragen; den Verbrauch berechnet der Server aus Differenzen. Geht ein Upload verloren, bleibt der Verbrauch über den gesamten Zeitraum damit korrekt. Zweitens ist \textbf{Leistung positiv bei Bezug und negativ bei Einspeisung}; das entspricht dem Vorzeichen, das der SDM230 liefert.
-
-\textbf{Hinweis zur Einheit.} Wird Option A gewählt, ist zu prüfen, ob die ESPHome-Komponente \texttt{sdm\_\allowbreak{}meter} die Energie in kWh oder in Wh veröffentlicht. Liefert sie Wh, muss der Wert vor \texttt{el::\allowbreak{}add\_\allowbreak{}reading(\allowbreak{})} durch 1000 geteilt werden. Andernfalls würde der Server einen um den Faktor 1000 zu großen Zählerstand speichern, denn die Einheit \texttt{kWh} steht in der Sensorbeschreibung und der Server kann den Fehler am Wert selbst nicht erkennen. \offen{prüfen}
-
-\hypertarget{sec:7.4}{%
-\section{Übertragungsmodul}\label{sec:7.4}}
-
-Je nach Entscheidung in Kapitel~\ref{sec:4.5} übernimmt das ESPHome-Package von Pfenning (Option A) oder ein eigener Client (Option B) die Übertragung.
-
-\subsection{\texorpdfstring{Option A: ESPHome-Package \texttt{energielogger} (Fremdleistung)}{Option A: ESPHome-Package  (Fremdleistung)}}
-
-Das Package besteht aus einer YAML-Datei (Skripte, Intervall, Statussensor, Knopf zum Zurücksetzen) und einer Header-Datei mit der Ablauflogik in C++ (Namensraum \texttt{el::\allowbreak{}}). Es wurde von Pfenning mit ESPHome 2026.9.0 auf ESP-IDF getestet; die Logik lässt sich zusätzlich auf dem PC testen.
-
-\textbf{Zustandsautomat.} Alle 5 s fragt ein ESPHome-Intervall die Funktion \texttt{el::\allowbreak{}next\_\allowbreak{}action(\allowbreak{}millis,\allowbreak{} online)} ab. Diese liefert eine von vier Aktionen: \emph{Register} (Anmeldung per POST), \emph{Poll} (Nachfragen per GET), \emph{Upload} oder \emph{None}. Intern durchläuft das Gerät die Phasen \texttt{Register} → \texttt{Pending} → \texttt{Ready}, bei Ablehnung im Portal \texttt{Rejected}. Ein Upload wird nur ausgelöst, wenn die Uhr gestellt ist. Hängt eine Anfrage, gibt der Ablauf sie nach zwei Minuten frei.
-
-\begin{figure}[htbp]
-\centering
-\platzhalter{neu zeichnen}
-\caption[Zustandsautomat Anmeldung und Upload]{Zustandsautomat Anmeldung und Upload.}
-\label{fig:10}
-\end{figure}
-
-\textbf{Speicher und Warteschlange.}
-
-\begingroup\small
-\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash\hsize=0.68\hsize}X >{\raggedright\arraybackslash\hsize=1.32\hsize}X}
-\caption{Kenndaten des Package (nach Quelltext \texttt{energielogger.\allowbreak{}h}) \label{tab:7.6}}\\
-\toprule
-\textbf{Element} & \textbf{Festlegung} \\
-\midrule
-\endfirsthead
-\multicolumn{2}{l}{\footnotesize\emph{Fortsetzung}}\\
-\toprule
-\textbf{Element} & \textbf{Festlegung} \\
-\midrule
-\endhead
-\bottomrule
-\endlastfoot
-Dauerhafter Speicher (NVS) & Claim-Token, \texttt{gateway\_\allowbreak{}id}, Secret, \texttt{ingest\_\allowbreak{}url}, \texttt{interval\_\allowbreak{}s} (Struktur mit Kennung „EL01``) \\
-Warteschlange & bis 600 Werte (ca. 40 KB RAM); bei Überlauf wird der älteste verworfen und als \texttt{dropped} gezählt \\
-Messrate je Sensor & höchstens ein Wert je \texttt{min\_\allowbreak{}gap\_\allowbreak{}s} (Standard 900 s, für Temperaturen z. B. 60 s) \\
-Upload & höchstens 100 Werte je Anfrage; JSON von Hand erzeugt; Nonce aus 128 bit Hardware-Zufall (\texttt{esp\_\allowbreak{}random(\allowbreak{})}); HMAC über die ESPHome-Komponente \texttt{hmac\_\allowbreak{}sha256} \\
-\end{xltabular}
-\endgroup
-
-\textbf{Fehlerbehandlung.} Bei Status 200 werden die gesendeten Werte gelöscht. Bei 401, 408, 429, 5xx und Netzfehlern bleiben sie in der Warteschlange; der nächste Versuch folgt nach 1, 2, 4 und 8 Minuten, danach im regulären Intervall. Andere 4xx-Antworten verwerfen den Batch, damit ein dauerhaft ungültiger Batch die Warteschlange nicht blockiert. Nach drei \texttt{401 unauthorized} in Folge verwirft das Gerät das Secret und meldet sich neu an; die Werte bleiben dabei erhalten.
-
-\textbf{Einbindung in dieses Gerät.} Die Gerätekonfiguration beschreibt Board, Ethernet, SNTP, zwei 1-Wire-Busse, UART und Modbus und bindet das Package ein. Je Sensor wird beim Start einmal \texttt{el::\allowbreak{}sensor(\allowbreak{}\{.\allowbreak{}.\allowbreak{}.\allowbreak{}\})} aufgerufen; im \texttt{on\_\allowbreak{}value}-Ereignis jedes ESPHome-Sensors wird \texttt{el::\allowbreak{}add\_\allowbreak{}reading(\allowbreak{}key,\allowbreak{} x)} aufgerufen. Ein Entwurf der Konfiguration (nicht kompiliert) steht im Anhang. Die Board-Parameter sind:
-
-\begin{lstlisting}
-esp32:
-  board: esp32-p4-evboard
-  variant: esp32p4
-  framework:
-    type: esp-idf
-ethernet:
-  type: IP101
-  mdc_pin: GPIO31
-  mdio_pin: GPIO52
-  power_pin: GPIO51
-  clk:
-    mode: CLK_EXT_IN
-    pin: GPIO50
-  phy_addr: 1
-\end{lstlisting}
-
-Die eigene Plausibilitätsprüfung (Kapitel~\ref{sec:6.5}) lässt sich in ESPHome als Filter-Lambda am \texttt{dallas\_\allowbreak{}temp}-Sensor nachbilden, sodass die in der eigenen Firmware entwickelten und getesteten Regeln auch in Option A gelten.
-
-\textbf{Engpass bei der Upload-Menge.} Wie in Kapitel~\ref{sec:4.6} abgeschätzt, kann das Package mit den Standardwerten höchstens 100 Werte je Upload-Intervall senden. Mess- und Upload-Takt müssen deshalb so gewählt werden, dass je Intervall weniger als 100 Werte anfallen, oder das Intervall wird serverseitig verkürzt. \offen{nach Abstimmung festlegen}
-
-\subsection{Option B: eigener Client in der Arduino-Firmware}
-
-Wird die eigene Firmware erweitert, kommen folgende Bausteine hinzu:
-
-\begin{itemize}
-\tightlist
-\item
-  \textbf{Netz und Zeit:} Die archivierte Klasse \texttt{EthernetConnection} wird wiederverwendet. Sie startet Ethernet mit den Parametern der Board-Variante, verarbeitet Netzwerkereignisse im Event-Task des Cores über ein atomares Flag und startet SNTP, sobald eine IP-Adresse vorliegt. Die Uhr gilt als gültig, sobald die Systemzeit nach dem 01.01.2024 liegt.
-\item
-  \textbf{Neuer \texttt{EnergieloggerClient}:} Zustandsautomat für die Anmeldung, dauerhafte Speicherung über die \texttt{Preferences}-Klasse (NVS), Claim-Token und Nonce aus \texttt{esp\_\allowbreak{}random(\allowbreak{})}, HMAC-SHA256 über mbedTLS, Zertifikatsprüfung mit hinterlegtem Wurzelzertifikat, Fehlerbehandlung nach Tabelle~\ref{tab:7.2} und \ref{tab:7.4}.
-\item
-  \textbf{Warteschlange:} Der Ringpuffer aus Version 0.2 im PSRAM (peek -- send -- commit) wird wieder eingeführt. Mit 32 MB PSRAM könnten selbst bei 20 Byte je Wert mehrere Wochen Messwerte gepuffert werden.
-\item
-  \textbf{Schnittstelle anpassen:} \texttt{MeasurementSource::\allowbreak{}readAndPrint(\allowbreak{})} wird ergänzt um eine Methode, die Werte mit Schlüssel und Einheit an eine Senke übergibt, z. B. \texttt{readInto(\allowbreak{}ReadingSink \&)}. Die Senke legt sie in die Warteschlange.
-\item
-  \textbf{Intervalle:} Messung alle 60 s, Upload alle \texttt{interval\_\allowbreak{}s}.
-\end{itemize}
-
-Der archivierte \texttt{ApiClient} zeigt bereits die Grundstruktur eines HTTPS-Clients mit \texttt{HTTPClient} und \texttt{NetworkClientSecure}, einschließlich Zertifikatsprüfung und einer deutlichen Warnung, falls ohne Prüfung gearbeitet wird. Er sendete allerdings ohne Puffer und mit einem Klartext-API-Key; beides wäre für die Energielogger-Schnittstelle durch Warteschlange und HMAC zu ersetzen.
-
-\hypertarget{sec:7.5}{%
-\section{Eigene Vorarbeit: Datenmodell und Test-Empfänger}\label{sec:7.5}}
-
-Bevor die gemeinsame Plattform beschlossen war, entstand ein eigenes relationales Datenmodell für MySQL/MariaDB. Es wird hier als Entwurfsstudie dargestellt, weil es die Anforderungen an die Speicherung von Zeitreihen gut sichtbar macht und als Vergleich zum Datenmodell des Energieloggers dienen kann.
-
-% Abbildung 11 ist kürzbar
-\begin{figure}[htbp]
-\centering
-\platzhalter{neu zeichnen}
-\caption[ER-Diagramm des eigenen Datenmodells]{ER-Diagramm des eigenen Datenmodells.}
-\label{fig:11}
-\end{figure}
-
-\textbf{Tabellen.} Die Messwerte sind nach Sensortyp getrennt:
-
-\begin{lstlisting}
-device ─┬─< temp_sensor ───< temp_measurement
-        └─< meter ─< meter_channel ─< meter_measurement
-\end{lstlisting}
-
-\begin{itemize}
-\tightlist
-\item
-  \texttt{device}: ein Datenlogger je Anlage (\texttt{device\_\allowbreak{}id}, Beschreibung, letzter Kontakt, Firmware).
-\item
-  \texttt{temp\_\allowbreak{}sensor}: ein physischer DS18B20, eindeutig je Gerät über die ROM-ID; der Messstellenname kann geändert werden, ohne Messdaten anzufassen.
-\item
-  \texttt{temp\_\allowbreak{}measurement}: (\texttt{sensor\_\allowbreak{}id}, \texttt{ts}, \texttt{value\_\allowbreak{}c DECIMAL(\allowbreak{}7,\allowbreak{}4)}). Der Typ DECIMAL mit vier Nachkommastellen speichert Vielfache von 0,0625 °C exakt.
-\item
-  \texttt{meter}: ein Zähler, eindeutig je Gerät über die Modbus-Adresse.
-\item
-  \texttt{meter\_\allowbreak{}channel}: eine Messgröße eines Zählers (Größe, Einheit).
-\item
-  \texttt{meter\_\allowbreak{}measurement}: (\texttt{channel\_\allowbreak{}id}, \texttt{ts}, \texttt{value DOUBLE}).
-\end{itemize}
-
-\textbf{Festlegungen.}
-
-\begin{itemize}
-\tightlist
-\item
-  Alle Zeitstempel sind \texttt{DATETIME} in UTC. Beim Import aus Unix-Sekunden muss die Sitzung auf UTC gestellt sein, sonst verschiebt \texttt{FROM\_\allowbreak{}UNIXTIME(\allowbreak{})} die Werte um die Zeitzone des Servers.
-\item
-  Der Primärschlüssel (Kanal, Zeitstempel) verhindert doppelte Einträge und dient zugleich als Index für Zeitbereichsabfragen. Importiert wird mit \texttt{INSERT IGNORE}.
-\item
-  Der \textbf{Tagesverbrauch} wird exakt aus Zählerständen berechnet: Zählerstand am Tagesende minus Zählerstand am Ende des Vortags, mit der Fensterfunktion \texttt{LAG} (MySQL ≥ 8.0, MariaDB ≥ 10.2):
-\end{itemize}
-
-\begin{lstlisting}[language=SQL]
-SELECT name, tag,
-       stand - LAG(stand) OVER (PARTITION BY name ORDER BY tag) AS kWh
-FROM (SELECT mt.name, DATE(mm.ts) AS tag, MAX(mm.value) AS stand
-      FROM meter_measurement mm
-      JOIN meter_channel c USING (channel_id)
-      JOIN meter mt USING (meter_id)
-      WHERE c.quantity = 'E_import'
-      GROUP BY mt.name, DATE(mm.ts)) t
-ORDER BY tag;
-\end{lstlisting}
-
-Das Schema wurde in MariaDB eingespielt; Fremdschlüssel, Duplikatschutz und die Tagesverbrauchsabfrage wurden mit Testdaten geprüft (Zählerstände 1000 → 1012 → 1015,25 kWh ergeben 12 bzw. 3,25 kWh).
-
-\textbf{Test-Empfänger.} Zum Testen der Firmware ohne den damals geplanten Server entstand ein Test-Empfänger in Python, der nur die Standardbibliothek nutzt (\texttt{http.\allowbreak{}server}, \texttt{sqlite3}). Er bildet dieselben Tabellen in SQLite ab und setzt drei Regeln um, die auch für eine produktive Annahme sinnvoll sind:
-
-\begin{enumerate}
-\def\labelenumi{\arabic{enumi}.}
-\tightlist
-\item
-  \textbf{Alles oder nichts:} Der JSON-Inhalt wird vollständig geprüft, bevor etwas gespeichert wird; gespeichert wird in einer Transaktion.
-\item
-  \textbf{Duplikate ignorieren:} Ein erneut gesendeter Datensatz wird nicht doppelt gespeichert (\texttt{INSERT OR IGNORE}).
-\item
-  \textbf{Zeitkonstanter Schlüsselvergleich:} Der API-Key wird mit \texttt{hmac.\allowbreak{}compare\_\allowbreak{}digest} verglichen.
-\end{enumerate}
-
-Erst nach erfolgreichem Speichern antwortet der Empfänger mit 200. Dieses Prinzip, das die Energielogger-Schnittstelle ebenso verlangt, ist die Voraussetzung dafür, dass ein Gerät seine Werte nach einer Bestätigung gefahrlos löschen kann.
-
-\textbf{Vergleich mit dem Energielogger.} Der Energielogger verfolgt einen allgemeineren Ansatz: Statt getrennter Tabellen je Sensortyp beschreibt das Gerät jeden Messpunkt mit Typ und Einheit, und der Server speichert alle Werte einheitlich. Das ist flexibler für unterschiedliche Geräte, verlagert aber die Typinformation von der Datenbankstruktur in die Sensorbeschreibung. Gemeinsam ist beiden Ansätzen die Speicherung von Zählerständen statt Verbrauchswerten, der Duplikatschutz je Sensor und Zeitpunkt und die Berechnung des Verbrauchs auf dem Server.
-
-\hypertarget{sec:7.6}{%
-\section{Datenmengen}\label{sec:7.6}}
-
-\begingroup\small
-\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash\hsize=1.16\hsize}X >{\raggedright\arraybackslash\hsize=0.84\hsize}X l}
-\caption{Abschätzung der Datenmengen \label{tab:7.7}}\\
-\toprule
-\textbf{Szenario} & \textbf{Werte pro Tag} & \textbf{Werte pro Jahr} \\
-\midrule
-\endfirsthead
-\multicolumn{3}{l}{\footnotesize\emph{Fortsetzung}}\\
-\toprule
-\textbf{Szenario} & \textbf{Werte pro Tag} & \textbf{Werte pro Jahr} \\
-\midrule
-\endhead
-\bottomrule
-\endlastfoot
-12 Temperaturen + 2 Zählerwerte im 60-s-Takt & 14 × 1440 ≈ 20 160 & ≈ 7,4 Mio. \\
-dasselbe im 10-s-Takt & ≈ 121 000 & ≈ 44 Mio. \\
-12 Temperaturen im 180-s-Takt + Leistung 60 s + Energie 900 s & 12 × 480 + 1440 + 96 ≈ 7 300 & ≈ 2,7 Mio. \\
-\end{xltabular}
-\endgroup
-
-Bei geschätzt 20--40 Byte je gespeichertem Wert einschließlich Index ergeben sich im ersten Szenario größenordnungsmäßig 150--300 MB pro Jahr. Das ist für MySQL unproblematisch, sollte bei der Darstellung langer Zeiträume aber durch Verdichtung (Mittelwerte je Stunde oder Tag) berücksichtigt werden, damit ein Diagramm über ein Jahr nicht mehrere Millionen Punkte laden muss. \offen{Abschätzung ggf. mit tatsächlichem Speicherbedarf aus dem Portal ersetzen}
-
-\hypertarget{sec:7.7}{%
-\section{Visualisierung der Temperatur- und Stromverläufe}\label{sec:7.7}}
-
-Laut Schnittstellenbeschreibung zeigt das Portal derzeit zu jedem Gateway die Sensoren mit ihrem letzten Wert, die Uploads der letzten Tage und die Diagnose, aber noch keine Verläufe. Die Darstellung der Temperaturverläufe der Heizungsanlage und des Stromverbrauchs ist nach der Abgrenzung (Kapitel~\ref{sec:2.4}) Teil dieser Arbeit.
-
-\textbf{Fachliche Anforderungen an die Darstellung.}
-
-\begingroup\small
-\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash\hsize=0.98\hsize}X >{\raggedright\arraybackslash\hsize=1.05\hsize}X >{\raggedright\arraybackslash\hsize=0.97\hsize}X}
-\caption{Geplante Ansichten \label{tab:7.8}}\\
-\toprule
-\textbf{Ansicht} & \textbf{Inhalt} & \textbf{Darstellung} \\
-\midrule
-\endfirsthead
-\multicolumn{3}{l}{\footnotesize\emph{Fortsetzung}}\\
-\toprule
-\textbf{Ansicht} & \textbf{Inhalt} & \textbf{Darstellung} \\
-\midrule
-\endhead
-\bottomrule
-\endlastfoot
-Temperaturverlauf & Vor- und Rücklauf je Heizkreis bzw. Kessel, Speicher, Warmwasser & Liniendiagramm, Zeitraum wählbar (24 h, 7 Tage, 30 Tage) \\
-Spreizung & Differenz Vorlauf − Rücklauf je Kreis & Liniendiagramm oder Fläche zwischen zwei Linien \\
-Leistung & Wirkleistung des Zählers & Liniendiagramm (Momentanwert) \\
-Tagesverbrauch & Differenz der Zählerstände je Tag & Balkendiagramm in kWh \\
-Übersicht & letzter Wert je Messstelle, Alter des Werts, Status & Tabelle bzw. Kacheln \\
-\end{xltabular}
-\endgroup
-
-\textbf{Gestaltungsregeln.} Für eine gut lesbare Darstellung von Messreihen gelten einige einfache Regeln: Lücken in den Daten werden als Lücken gezeigt und nicht durch Linien überbrückt, damit ein Ausfall sichtbar bleibt; Momentanwerte erscheinen als Linien, Verbrauchswerte je Zeitraum als Balken; Zusammengehörige Größen (Vor- und Rücklauf desselben Kreises) erhalten ähnliche Farben, und die Zeitachse wird in Ortszeit beschriftet, obwohl die Daten in UTC gespeichert sind. Für lange Zeiträume werden die Werte serverseitig verdichtet.
-
-\textbf{Technische Umsetzung (offen).} Für die Umsetzung kommen drei Wege in Frage:
-
-\begin{enumerate}
-\def\labelenumi{\arabic{enumi}.}
-\tightlist
-\item
-  \textbf{Eigene Ansicht im Laravel-Portal} mit einer clientseitigen Diagrammbibliothek wie Chart.js. Das setzt Zugriff auf das Repository der Plattform und Abstimmung mit Pfenning voraus, fügt sich aber nahtlos in das Portal und dessen Rechteverwaltung ein.
-\item
-  \textbf{Lese-API der Plattform} und eine eigenständige Darstellung außerhalb des Portals. Das trennt die Beiträge sauberer, erfordert aber eine zusätzliche Schnittstelle und eine eigene Anmeldung.
-\item
-  \textbf{Export} der Daten (z. B. CSV) und Darstellung mit einem externen Werkzeug. Das ist für die Auswertung im Rahmen der Arbeit ausreichend, erfüllt aber nicht das Ziel einer Darstellung im Portal.
-\end{enumerate}
-
-\begin{quote}
-\offen{ergänzen, offen} Gewählter Weg, Begründung, Umsetzung (Abfragen, Verdichtung, Diagrammtypen), Screenshots (Abbildung~\ref{fig:12}).
-\end{quote}
+Für die Gestaltung gilt der Grundsatz, die Daten selbst in den Vordergrund zu stellen und sie nicht verzerrt wiederzugeben \cite[S.~53\,ff., 91\,ff.]{Tufte2001}. Daraus folgt etwa, dass Lücken in den Daten als Lücken sichtbar bleiben, statt durch Linien überbrückt zu werden, damit ein Ausfall erkennbar ist. Momentanwerte erscheinen als Linien, Verbrauch je Zeitraum als Balken, und zusammengehörige Größen wie Vor- und Rücklauf eines Kreises erhalten ähnliche Farben. Die Spreizung lässt sich als Differenz beider Verläufe direkt darunter zeigen. Bei einem Takt von \SI{15}{\minute} fallen je Messstelle 96 Werte am Tag und rund \num{35000} im Jahr an; für Monats- und Jahresansichten werden sie serverseitig zu Tagesmitteln verdichtet. Den Tagesverbrauch liefert, wie in Abschnitt~\ref{sec:7.4}, die Differenz der Zählerstände zweier Tage.

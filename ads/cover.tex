@@ -2,6 +2,10 @@
 
 \begin{titlepage}
 
+    % Zeile "Gutachter der Dualen Hochschule" nur, wenn \evaluator gesetzt ist
+    \providecommand{\evaluator}{}
+    \IfStrEq{\evaluator}{}{\def\evaluatorRow{}}{\def\evaluatorRow{\\ \textbf{\evaluatorPhrase} & \evaluator}}
+
     \includegraphics[height=2.5cm]{images/cover/logo-dhbw.pdf}
     \IfStrEq{\showCompanyLogo}{true}{
         \hfill
@@ -44,8 +48,7 @@
                 \textbf{\documentPeriodPhrase}                     & \documentPeriod                \\
                 \textbf{\matriculationNumberPhrase, \coursePhrase} & \matriculationNumber, \course  \\
                 \textbf{\companyPhrase}                            & \companyName, \companyLocation \\
-                \textbf{\tutorPhrase}                              & \tutor                         \\
-                \textbf{\evaluatorPhrase}                          & \evaluator
+                \textbf{\tutorPhrase}                              & \tutor \evaluatorRow
             \end{tabularx}
         \end{spacing}
     \end{center}

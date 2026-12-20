@@ -1,352 +1,103 @@
 %!TEX root = ../../main.tex
-% Automatisch aus studienarbeit/03_Grundlagen.md erzeugt, danach frei editierbar.
 
-\hypertarget{sec:3}{%
-\chapter{Technische Grundlagen}\label{sec:3}}
+\chapter{Technische Grundlagen}\label{sec:3}
 
-Dieses Kapitel stellt die technischen Grundlagen dar, auf denen das System aufbaut. Es beschreibt Standardwissen, Normen und Herstellerangaben, aber keine eigenen Messungen. Die Reihenfolge folgt dem Weg eines Messwerts: vom Sensor über den Feldbus zum Mikrocontroller und von dort über das Internet zum Server.
+\section{Datenerfassung und Messgrößen}\label{sec:3.1}
 
-\hypertarget{sec:3.1}{%
-\section{Datenerfassungssysteme und Energiemonitoring}\label{sec:3.1}}
+Ein Datenerfassungssystem erfasst physikalische Größen über Sensoren, wandelt sie in digitale Werte, versieht sie mit einem Zeitbezug und stellt sie zur Speicherung bereit. In der Automatisierungstechnik werden solche Systeme in Ebenen gegliedert: Auf der Feldebene liefern Sensoren und Zähler ihre Werte über Feldbusse, darüber sammeln Steuerungen oder Gateways sie ein und reichen sie an übergeordnete Rechner weiter \cite[S.~117\,ff.]{Schnell2019}. Das hier entwickelte Gerät ist ein solches Bindeglied zwischen den Feldbussen im Technikraum und einer Serverplattform im Internet.
 
-Ein Datenerfassungssystem (englisch \emph{Data Acquisition System}, DAQ) erfasst physikalische Größen über Sensoren, wandelt sie in digitale Werte um, versieht sie mit einem Zeitbezug und stellt sie zur Speicherung und Auswertung bereit. Klassische Laborsysteme bestehen aus Messkarten mit Analog-Digital-Wandlern, die an einen PC angeschlossen sind. Im Gebäudebereich haben sich dagegen verteilte Systeme durchgesetzt: Die Sensoren liefern bereits digitale Werte über einen Feldbus, ein kleiner Mikrocontroller sammelt sie ein und überträgt sie über ein Netzwerk an einen zentralen Server.
+Für das Energiemonitoring sind zwei Arten von Messgrößen zu unterscheiden. Momentanwerte wie Temperatur oder Leistung beschreiben einen Zustand; fehlt ein Wert, entsteht eine Lücke, der Rest der Messreihe bleibt gültig. Zählerstände wie die bezogene Wirkenergie steigen dagegen monoton, und der Verbrauch ergibt sich als Differenz zweier Stände. Werden Zählerstände statt Verbrauchswerten übertragen, bleibt der Verbrauch über einen Zeitraum auch dann korrekt, wenn einzelne Übertragungen verloren gehen.
 
-Für ein Energiemonitoring lassen sich zwei Arten von Messgrößen unterscheiden, die unterschiedlich zu behandeln sind:
+\section{1-Wire-Bus und Temperatursensor DS18B20}\label{sec:3.2}
 
-\begin{itemize}
-\tightlist
-\item
-  \textbf{Momentanwerte} wie Temperatur, Leistung, Spannung oder Strom beschreiben den Zustand zu einem Zeitpunkt. Fehlt ein Wert, entsteht eine Lücke im Verlauf, der Rest der Messreihe bleibt aber gültig.
-\item
-  \textbf{Zählerstände} wie die bezogene Wirkenergie in kWh steigen monoton an. Der Verbrauch in einem Zeitraum ergibt sich als Differenz zweier Zählerstände. Werden Zählerstände übertragen und nicht Verbrauchswerte, bleibt der Verbrauch auch dann korrekt, wenn einzelne Übertragungen verloren gehen.
-\end{itemize}
+Der 1-Wire-Bus verbindet einen Master, hier den Mikrocontroller, über eine Datenleitung und eine gemeinsame Masse mit einem oder mehreren Slaves. Die Datenleitung liegt über einen Pull-up-Widerstand von typisch \SI{4,7}{\kilo\ohm} auf High-Pegel; alle Teilnehmer besitzen Open-Drain-Ausgänge und können die Leitung nur aktiv auf Low ziehen. Jede Transaktion beginnt mit einem Reset-Impuls von mindestens \SI{480}{\micro\second}, auf den jeder Slave mit einem Presence-Impuls antwortet. Die Bits werden anschließend in Zeitschlitzen von mindestens \SI{60}{\micro\second} übertragen, die stets der Master einleitet \cite[S.~15--16]{DS18B20}. Diese engen Zeitvorgaben sind der Grund, warum 1-Wire-Treiber direkt auf die GPIO-Register zugreifen und für neue Chipfamilien angepasst werden müssen (Abschnitt~\ref{sec:6.1}).
 
-Diese Unterscheidung wirkt sich auf die Sensorbeschreibung (Kapitel~\ref{sec:7.3}) und auf die Auswertung (Kapitel~\ref{sec:7.7}) aus.
+Jeder Baustein trägt eine werkseitig eingebrannte, eindeutige 64-bit-Adresse, die ROM-ID. Sie besteht aus einem 8-bit-Familiencode (0x28 beim DS18B20), einer 48-bit-Seriennummer und einer CRC-8 \cite[S.~8]{DS18B20}. Mit dem Befehl \emph{Search ROM} ermittelt der Master die Adressen aller Teilnehmer durch eine binäre Suche über die 64 Adressbits; mit \emph{Match ROM} spricht er anschließend gezielt einen Teilnehmer an, mit \emph{Skip ROM} alle gleichzeitig \cite[S.~10--11]{DS18B20}.
 
-\hypertarget{sec:3.2}{%
-\section{Der 1-Wire-Bus}\label{sec:3.2}}
+Mit wachsender Leitungslänge und Teilnehmerzahl steigt die Buskapazität und damit die Anstiegszeit nach dem Freigeben der Leitung. Für längere Netze empfiehlt der Hersteller eine Linientopologie mit kurzen Stichleitungen anstelle eines Sterns, weil an den Enden der Sternarme Reflexionen entstehen, sowie eine externe Versorgung der Sensoren statt der parasitären Speisung über die Datenleitung \cite{AN148}. Eine weitere Abhilfe besteht darin, die Fühler auf mehrere Busse zu verteilen.
 
-Der 1-Wire-Bus wurde von Dallas Semiconductor (heute Analog Devices, vormals Maxim Integrated) entwickelt. Er verbindet einen \textbf{Master}, hier den Mikrocontroller, mit einem oder mehreren \textbf{Slaves} über eine einzige Datenleitung und eine gemeinsame Masse. Optional kommt eine dritte Leitung für die Versorgungsspannung hinzu \cite{DS18B20}.
+Der DS18B20 vereint Temperaturfühler, Analog-Digital-Wandler und Buslogik in einem Gehäuse und ist als wasserdichter Fühler in einer Edelstahlhülse erhältlich. Er misst von \SIrange{-55}{125}{\celsius}, im Bereich \SIrange{-10}{85}{\celsius} mit einer Genauigkeit von $\pm\SI{0,5}{\kelvin}$ \cite[S.~1--2]{DS18B20}. Die Auflösung ist zwischen 9 und 12~bit einstellbar; bei 12~bit beträgt die Schrittweite \SI{0,0625}{\kelvin} und die Wandlungszeit bis zu \SI{750}{\milli\second} \cite[S.~5, 9]{DS18B20}. Der Messwert steht als vorzeichenbehaftete 16-bit-Zahl in Sechzehntelgrad in einem 9~Byte großen Zwischenspeicher, dem Scratchpad, der mit einer CRC-8 abgesichert ist \cite[S.~8]{DS18B20}.
 
-\textbf{Elektrischer Aufbau.} Die Datenleitung ist über einen Pull-up-Widerstand, typischerweise 4,7 kΩ, mit der Versorgungsspannung verbunden und liegt im Ruhezustand auf High-Pegel. Alle Teilnehmer besitzen Open-Drain-Ausgänge: Sie können die Leitung aktiv auf Low ziehen, aber nicht aktiv auf High treiben. Damit kann kein Kurzschluss zwischen zwei gleichzeitig sendenden Teilnehmern entstehen.
+Eine Messung läuft in drei Schritten ab: Der Master startet mit \emph{Skip ROM} und \emph{Convert T} die Wandlung aller Sensoren eines Busses gleichzeitig, wartet die Wandlungszeit ab und liest danach jeden Sensor einzeln über seine ROM-ID aus.
 
-\textbf{Zeitschlitze.} Die Übertragung ist bitweise in Zeitschlitze gegliedert, die stets der Master einleitet, indem er die Leitung kurz auf Low zieht:
+Für die Plausibilitätsprüfung sind drei Fehlerbilder wichtig. Störungen auf der Leitung verfälschen das Scratchpad, was die CRC aufdeckt. Bei Kabelbruch oder Kurzschluss antwortet ein Sensor nicht; die verbreitete Bibliothek DallasTemperature meldet beide Fälle mit dem Sonderwert \SI{-127}{\celsius} \cite{DallasTemperature}. Schließlich steht nach dem Anlegen der Versorgung ein fester Wert im Temperaturregister; das Datenblatt hält fest: \enquote{The power-on reset value of the temperature register is +85°C.} \cite[S.~6]{DS18B20} Wird das Scratchpad nach einem kurzen Spannungseinbruch gelesen, bevor eine neue Wandlung abgeschlossen ist, erscheint genau dieser Wert. Er ist von einer echten Temperatur von \SI{85}{\celsius} nicht zu unterscheiden, die im Vorlauf einer Heizung durchaus auftreten kann.
 
-\begin{itemize}
-\tightlist
-\item
-  \textbf{Reset und Presence:} Jede Transaktion beginnt mit einem Reset-Impuls, bei dem der Master die Leitung mindestens 480 µs auf Low hält. Jeder angeschlossene Slave antwortet anschließend mit einem Presence-Impuls, indem er die Leitung seinerseits für 60--240 µs auf Low zieht. Bleibt der Presence-Impuls aus, ist kein Teilnehmer erreichbar.
-\item
-  \textbf{Schreiben:} Für eine logische 1 gibt der Master die Leitung nach wenigen Mikrosekunden wieder frei, für eine 0 hält er sie über den gesamten Zeitschlitz von mindestens 60 µs auf Low.
-\item
-  \textbf{Lesen:} Der Master zieht die Leitung kurz auf Low und tastet sie wenige Mikrosekunden später ab. Will der Slave eine 0 senden, hält er die Leitung weiter auf Low.
-\end{itemize}
+\section{RS485}\label{sec:3.3}
 
-Diese engen Zeitbedingungen erklären, warum 1-Wire-Treiber auf Mikrocontrollern direkt auf die GPIO-Register zugreifen und warum sie für neue Chipfamilien wie den ESP32-P4 angepasst werden müssen (vgl. Kapitel~\ref{sec:6.1}).
+RS485 ist eine in TIA-485-A genormte physikalische Schnittstelle für die serielle Übertragung über größere Entfernungen \cite{TIA485}. Ein Bit wird als Spannungsdifferenz zwischen den Leitungen A und B übertragen; der Empfänger wertet eine Differenz ab \SI{200}{\milli\volt} als gültigen Pegel. Störungen wirken auf beide Adern eines verdrillten Paares nahezu gleich und heben sich in der Differenz auf \cite[S.~2]{TIRS485}. Gerade im Zählerschrank, wo die Datenleitung neben Leitungen mit hohen Strömen verläuft, ist diese Gleichtaktunterdrückung ein wesentlicher Vorteil.
 
-\textbf{Adressierung.} Jeder 1-Wire-Baustein besitzt eine werkseitig eingebrannte, weltweit eindeutige 64-bit-Adresse, die \textbf{ROM-ID}. Sie besteht aus einem 8-bit-Familiencode (0x28 für den DS18B20), einer 48-bit-Seriennummer und einer 8-bit-Prüfsumme (CRC-8 mit dem Polynom x⁸ + x⁵ + x⁴ + 1). Der Master verwendet folgende ROM-Befehle:
+Bei niedriger Datenrate sind Leitungslängen bis etwa \SI{1200}{\metre} möglich, an einem Segment dürfen 32 Standardlasten betrieben werden \cite[S.~1, 5]{TIRS485}. In der üblichen Zweidrahtausführung arbeitet der Bus halbduplex: Es sendet immer nur ein Teilnehmer, und der Sender muss nach seinem Telegramm sofort auf Empfang umschalten. Längere Leitungen werden an beiden Enden mit \SI{120}{\ohm} abgeschlossen. Da die Gleichtaktspannung zwischen den Teilnehmern in einem zulässigen Bereich bleiben muss, wird die Bezugsmasse mitgeführt; galvanisch getrennte Schnittstellenwandler schützen den Mikrocontroller zusätzlich vor Potenzialunterschieden \cite[S.~3, 7]{TIRS485}.
+
+\section{Modbus RTU und Modbus TCP}\label{sec:3.4}
+
+Modbus ist ein offenes Protokoll nach dem Client-Server-Prinzip, das von nahezu allen elektronischen Energiezählern unterstützt wird. Der Client, hier der Mikrocontroller, sendet eine Anfrage, der adressierte Server antwortet; unaufgefordert sendet ein Server nie \cite[S.~2--5]{ModbusAP}. Messwerte liegen bei Energiezählern in Input-Registern, die mit dem Funktionscode 04 gelesen werden, Einstellungen in Holding-Registern (Funktionscode 03) \cite[S.~6, 15--16]{ModbusAP}. Ein Register ist 16~bit breit, eine Gleitkommazahl einfacher Genauigkeit nach IEEE~754 belegt zwei Register \cite[Abschn.~3.6]{IEEE754}. Für die Bytes eines Registers legt die Spezifikation fest: \enquote{MODBUS uses a \enquote{big-Endian} representation for addresses and data items.} \cite[S.~5]{ModbusAP} In welcher Reihenfolge die beiden Register eines 32-bit-Werts stehen, regelt sie dagegen nicht; bei Eastron-Zählern steht das höherwertige Wort zuerst \cite[Abschn.~1.1]{EastronProtocol}.
+
+Bei Modbus RTU werden die Daten binär über eine serielle Leitung übertragen, in der Regel über RS485. Den Aufbau eines Telegramms zeigt Tabelle~\ref{tab:3.1}. Anfang und Ende eines Telegramms erkennt der Empfänger an einer Sendepause; die Spezifikation formuliert: \enquote{In RTU mode, message frames are separated by a silent interval of at least 3.5 character times.} \cite[S.~13]{ModbusSerial} Ein Zeichen umfasst 11~bit \cite[S.~12]{ModbusSerial}, bei \SI{9600}{Baud} dauert die Pause also rund \SI{4}{\milli\second}. Baudrate, Parität und Stoppbits müssen deshalb auf beiden Seiten exakt übereinstimmen.
 
 \begingroup\small
-\begin{xltabular}{\textwidth}{l l >{\raggedright\arraybackslash\hsize=1.00\hsize}X}
-\caption{ROM-Befehle des 1-Wire-Busses \cite{DS18B20} \label{tab:3.1}}\\
-\toprule
-\textbf{Befehl} & \textbf{Code} & \textbf{Wirkung} \\
-\midrule
-\endfirsthead
-\multicolumn{3}{l}{\footnotesize\emph{Fortsetzung}}\\
-\toprule
-\textbf{Befehl} & \textbf{Code} & \textbf{Wirkung} \\
-\midrule
-\endhead
-\bottomrule
-\endlastfoot
-Search ROM & 0xF0 & ermittelt nacheinander die ROM-IDs aller Teilnehmer \\
-Read ROM & 0x33 & liest die ROM-ID, nur bei genau einem Teilnehmer zulässig \\
-Match ROM & 0x55 & spricht genau den Teilnehmer mit der folgenden ROM-ID an \\
-Skip ROM & 0xCC & spricht alle Teilnehmer gleichzeitig an \\
-\end{xltabular}
-\endgroup
-
-Der \textbf{Search-ROM-Algorithmus} ist eine binäre Suche über die 64 Adressbits. Für jedes Bit senden alle noch beteiligten Slaves zunächst das Bit und dann sein Komplement. Da die Leitung als verdrahtetes UND wirkt, erkennt der Master daran, ob alle Slaves an dieser Stelle eine 0, alle eine 1 oder einige eine 0 und andere eine 1 haben. Im letzten Fall liegt eine Verzweigung vor: Der Master wählt einen Zweig, merkt sich die Stelle und durchläuft in weiteren Suchläufen die übrigen Zweige. Nach so vielen Durchläufen, wie Teilnehmer am Bus hängen, sind alle Adressen bekannt.
-
-\textbf{Topologie und Leitungslänge.} Der 1-Wire-Bus ist für kurze bis mittlere Leitungslängen ausgelegt. Empfohlen wird eine Linientopologie (ein durchgehendes Kabel, von dem die Fühler mit kurzen Stichen abgehen) statt einer Sterntopologie, weil sich an den Enden der Sternarme Reflexionen bilden, die die Flanken verfälschen. Mit zunehmender Leitungslänge und Teilnehmerzahl wächst die Kapazität des Busses, sodass die Anstiegszeit nach dem Freigeben der Leitung zunimmt. Abhilfen sind ein kleinerer Pull-up-Widerstand, kürzere Leitungen oder das Aufteilen der Fühler auf mehrere Busse.
-
-\textbf{Parasitäre Versorgung.} Ein DS18B20 kann seine Energie auch aus der Datenleitung beziehen („Parasite Power``). Während der Temperaturwandlung benötigt er dann einen kräftigen Pull-up, typischerweise über einen zusätzlichen Transistor. Diese Betriebsart spart eine Ader, ist aber störanfälliger. Für dieses Projekt wird deshalb eine externe Versorgung über eine eigene Ader vorgesehen.
-
-% Abbildung 2 ist kürzbar
-\begin{figure}[htbp]
-\centering
-\platzhalter{neu zeichnen}
-\caption[Zeitlicher Ablauf eines Lesezyklus]{Zeitlicher Ablauf eines Lesezyklus: Reset/Presence, Skip ROM + Convert T, Wandlungszeit, Reset, Match ROM + Read Scratchpad.}
-\label{fig:2}
-\end{figure}
-
-\hypertarget{sec:3.3}{%
-\section{Der Temperatursensor DS18B20}\label{sec:3.3}}
-
-Der DS18B20 ist ein digitaler Temperatursensor mit 1-Wire-Schnittstelle. Er enthält ein temperaturabhängiges Bauelement, einen Analog-Digital-Wandler, einen kleinen Speicher und die Buslogik in einem Gehäuse. Für den Einsatz an Rohrleitungen ist er als wasserdichter Fühler in einer Edelstahlhülse mit angegossenem Kabel erhältlich.
-
-\begingroup\small
-\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash\hsize=0.93\hsize}X >{\raggedright\arraybackslash\hsize=1.07\hsize}X}
-\caption{Technische Daten des DS18B20 \cite{DS18B20} \label{tab:3.2}}\\
-\toprule
-\textbf{Merkmal} & \textbf{Wert} \\
-\midrule
-\endfirsthead
-\multicolumn{2}{l}{\footnotesize\emph{Fortsetzung}}\\
-\toprule
-\textbf{Merkmal} & \textbf{Wert} \\
-\midrule
-\endhead
-\bottomrule
-\endlastfoot
-Messbereich & −55 \ldots{} +125 °C \\
-Genauigkeit & ±0,5 °C im Bereich −10 \ldots{} +85 °C \\
-Auflösung & 9 bis 12 bit einstellbar \\
-Schrittweite bei 12 bit & 0,0625 °C \\
-Wandlungszeit & 93,75 / 187,5 / 375 / 750 ms bei 9 / 10 / 11 / 12 bit \\
-Versorgung & 3,0 \ldots{} 5,5 V oder parasitär \\
-Adresse & 64-bit-ROM-ID, Familiencode 0x28 \\
-\end{xltabular}
-\endgroup
-
-\textbf{Speicherorganisation.} Der Sensor besitzt ein 9 Byte großes \emph{Scratchpad}: Byte 0 und 1 enthalten den Temperaturwert, Byte 2 und 3 zwei Alarmgrenzen, Byte 4 das Konfigurationsregister mit der eingestellten Auflösung, Byte 5 bis 7 sind reserviert und Byte 8 enthält eine CRC-8 über die vorangehenden Bytes. Alarmgrenzen und Konfiguration lassen sich zusätzlich in einem nichtflüchtigen EEPROM ablegen, das nur eine begrenzte Zahl von Schreibzyklen verträgt.
-
-\textbf{Temperaturformat.} Der Temperaturwert ist eine vorzeichenbehaftete 16-bit-Zahl im Zweierkomplement mit der Einheit 1/16 °C. Bei 12 bit Auflösung sind alle Bits gültig, bei geringerer Auflösung werden die niederwertigsten Bits nicht gesetzt. Ein Wert von 0x0191 entspricht zum Beispiel 401/16 = 25,0625 °C. Weil alle darstellbaren Werte Vielfache von 0,0625 °C sind, lassen sie sich mit vier Nachkommastellen exakt als Dezimalzahl angeben.
-
-\textbf{Ablauf einer Messung.} Eine Messung besteht aus drei Schritten:
-
-\begin{enumerate}
-\def\labelenumi{\arabic{enumi}.}
-\tightlist
-\item
-  Der Master sendet \emph{Skip ROM} (0xCC) und \emph{Convert T} (0x44). Damit starten alle Sensoren am Bus gleichzeitig ihre Wandlung.
-\item
-  Der Master wartet die Wandlungszeit ab, bei 12 bit also 750 ms. Bei externer Versorgung könnte er stattdessen auch den Bus abfragen, bis die Sensoren „fertig`` melden.
-\item
-  Für jeden Sensor sendet der Master \emph{Match ROM} mit der ROM-ID und \emph{Read Scratchpad} (0xBE), liest die 9 Byte und prüft die CRC.
-\end{enumerate}
-
-Weil alle Sensoren eines Busses parallel wandeln, hängt die Dauer eines Messzyklus nur wenig von der Zahl der Sensoren ab: Die Wandlungszeit fällt einmal an, das Auslesen eines Scratchpads dauert nur wenige Millisekunden.
-
-\textbf{Fehlerbilder.} Für die Plausibilitätsprüfung in der Firmware (Kapitel~\ref{sec:6.5}) sind drei Fehlerbilder wichtig:
-
-\begin{itemize}
-\tightlist
-\item
-  \textbf{CRC-Fehler:} Durch Störungen auf der Leitung kann ein gelesenes Scratchpad verfälscht sein. Die CRC deckt dies auf.
-\item
-  \textbf{Keine Antwort:} Bei Kontaktproblemen, Kabelbruch oder Kurzschluss antwortet ein Sensor nicht. Die verbreitete Arduino-Bibliothek DallasTemperature liefert in beiden Fällen den Sonderwert −127 °C (Konstante \texttt{DEVICE\_\allowbreak{}DISCONNECTED\_\allowbreak{}C}) \cite{DallasTemperature}.
-\item
-  \textbf{Einschaltwert 85 °C:} Nach dem Anlegen der Versorgung steht im Temperaturregister der Wert 0x0550, das sind 85,0 °C. Wird das Scratchpad gelesen, bevor eine Wandlung abgeschlossen ist, zum Beispiel nach einem kurzen Spannungseinbruch am Sensor, erscheint genau dieser Wert. Er ist von einer echten Temperatur von 85 °C nicht zu unterscheiden. Für Heizungsanlagen ist das relevant, weil Vorlauftemperaturen von 85 °C durchaus real auftreten können.
-\end{itemize}
-
-\hypertarget{sec:3.4}{%
-\section{RS485}\label{sec:3.4}}
-
-RS485 (genormt als TIA/EIA-485) ist eine physikalische Schnittstelle für die serielle Datenübertragung über größere Entfernungen in gestörter Umgebung. Sie legt nur die elektrischen Eigenschaften fest, nicht das Protokoll. In der Gebäude- und Industrietechnik ist RS485 die verbreitetste Grundlage für Modbus RTU.
-
-\textbf{Differenzielle Übertragung.} Ein Bit wird nicht als Spannung gegen Masse übertragen, sondern als Spannungsdifferenz zwischen zwei Leitungen A und B. Der Empfänger wertet eine Differenz von mindestens +200 mV als den einen logischen Zustand und eine Differenz von höchstens −200 mV als den anderen. Störungen, die durch benachbarte Leitungen eingekoppelt werden, wirken auf beide Adern eines verdrillten Paares nahezu gleich und heben sich in der Differenz auf (Gleichtaktunterdrückung). Gerade im Zählerschrank, in dem 230-V-Leitungen mit hohen Strömen direkt neben der Datenleitung verlaufen, ist das ein entscheidender Vorteil.
-
-\textbf{Reichweite und Teilnehmer.} Bei niedriger Datenrate sind Leitungslängen bis etwa 1200 m möglich. An einem Segment dürfen 32 Standardlasten hängen; moderne Empfänger mit 1/4 oder 1/8 Last erlauben entsprechend mehr Teilnehmer.
-
-\textbf{Halbduplex.} In der üblichen Zweidrahtausführung teilen sich alle Teilnehmer ein Leitungspaar. Es darf immer nur ein Teilnehmer senden. Der Sender muss deshalb nach dem letzten Bit seines Telegramms sofort auf Empfang umschalten. Viele Wandler benötigen dafür ein Steuersignal (DE/RE) vom Mikrocontroller; der in diesem Projekt verwendete Wandler schaltet die Richtung selbsttätig um (Kapitel~\ref{sec:5.4}).
-
-\textbf{Abschluss und Bezugspotenzial.} An beiden Enden einer längeren Leitung werden Abschlusswiderstände von 120 Ω eingesetzt, die dem Wellenwiderstand des Kabels entsprechen und Reflexionen verhindern. Bei kurzen Leitungen von wenigen Metern und 9600 Baud ist der Abschluss unkritisch. Obwohl die Übertragung differenziell ist, muss die Gleichtaktspannung zwischen den Teilnehmern im zulässigen Bereich bleiben (typisch −7 \ldots{} +12 V). Deshalb wird empfohlen, die Bezugsmasse (GND bzw. Signalmasse) mitzuführen. Galvanisch getrennte Wandler schützen den Mikrocontroller zusätzlich vor Potenzialunterschieden.
-
-\hypertarget{sec:3.5}{%
-\section{Modbus RTU und Modbus TCP}\label{sec:3.5}}
-
-Modbus ist ein offenes Kommunikationsprotokoll, das 1979 von Modicon für speicherprogrammierbare Steuerungen eingeführt wurde und heute von der Modbus Organization gepflegt wird \cite{ModbusAP}, \cite{ModbusSerial}. Es ist einfach aufgebaut, lizenzfrei und wird von nahezu allen elektronischen Energiezählern unterstützt.
-
-\textbf{Client-Server-Prinzip.} Modbus arbeitet nach dem Frage-Antwort-Prinzip. Ein Client (in älterer Terminologie \emph{Master}), hier der Mikrocontroller, sendet eine Anfrage; ein Server (\emph{Slave}), hier der Zähler, antwortet. Ein Server sendet niemals unaufgefordert. Auf einem seriellen Bus wird jeder Server über eine Adresse von 1 bis 247 angesprochen, sodass mehrere Zähler an einer Leitung betrieben werden können.
-
-\textbf{Datenmodell.} Modbus kennt vier Datenbereiche. Für Energiezähler sind vor allem zwei relevant:
-
-\begin{itemize}
-\tightlist
-\item
-  \textbf{Input-Register} (nur lesbar), gelesen mit Funktionscode \textbf{04}: Messwerte wie Spannung, Strom, Leistung, Energie.
-\item
-  \textbf{Holding-Register} (lesbar und schreibbar), gelesen mit Funktionscode \textbf{03}, geschrieben mit 06 oder 16: Einstellungen wie Adresse oder Baudrate.
-\end{itemize}
-
-Ein Register ist 16 bit breit. Größere Werte belegen mehrere aufeinanderfolgende Register. Eine Gleitkommazahl nach IEEE 754 mit 32 bit belegt zwei Register. Die Reihenfolge der beiden 16-bit-Wörter legt die Norm nicht fest; sie ist herstellerabhängig. Bei Eastron-Zählern steht das höherwertige Wort zuerst („High-Word first``, „Big Endian``). Innerhalb eines Registers wird stets das höherwertige Byte zuerst übertragen.
-
-\textbf{RTU-Rahmen.} Bei Modbus RTU (\emph{Remote Terminal Unit}) werden die Daten binär über eine serielle Schnittstelle übertragen. Ein Telegramm besteht aus:
-
-\begingroup\small
-\begin{xltabular}{\textwidth}{l l >{\raggedright\arraybackslash\hsize=1.00\hsize}X}
-\caption{Aufbau eines Modbus-RTU-Telegramms \cite{ModbusSerial} \label{tab:3.3}}\\
+\begin{xltabular}{\textwidth}{l l >{\raggedright\arraybackslash}X}
+\caption{Aufbau eines Modbus-RTU-Telegramms nach \cite[S.~8--14]{ModbusSerial}} \label{tab:3.1}\\
 \toprule
 \textbf{Feld} & \textbf{Länge} & \textbf{Inhalt} \\
 \midrule
 \endfirsthead
-\multicolumn{3}{l}{\footnotesize\emph{Fortsetzung}}\\
 \toprule
 \textbf{Feld} & \textbf{Länge} & \textbf{Inhalt} \\
 \midrule
 \endhead
 \bottomrule
 \endlastfoot
-Adresse & 1 Byte & Server-Adresse 1--247 (0 = Broadcast) \\
-Funktionscode & 1 Byte & z. B. 04 = Read Input Registers \\
-Daten & n Byte & Anfrage: Startregister und Anzahl; Antwort: Bytezahl und Registerinhalte \\
-CRC & 2 Byte & CRC-16 (Polynom 0xA001 in reflektierter Darstellung, Startwert 0xFFFF), Low-Byte zuerst \\
+Adresse & 1 Byte & Server-Adresse 1--247 \\
+Funktionscode & 1 Byte & z.\,B. 04 = Read Input Registers \\
+Daten & $n$ Byte & Anfrage: Startregister und Anzahl; Antwort: Bytezahl und Registerinhalte \\
+CRC & 2 Byte & CRC-16, Low-Byte zuerst \\
 \end{xltabular}
 \endgroup
 
-RTU kennt weder Start- noch Endzeichen. Der Empfänger erkennt Anfang und Ende eines Telegramms an einer \textbf{Sendepause von mindestens 3,5 Zeichenzeiten}. Zwischen zwei Zeichen desselben Telegramms darf die Pause höchstens 1,5 Zeichenzeiten betragen. Bei 9600 Baud und 10 Bit je Zeichen (Startbit, 8 Datenbits, Stoppbit) dauert ein Zeichen etwa 1,04 ms, die Pause zwischen Telegrammen also mindestens etwa 3,6 ms. Daraus folgt, dass Baudrate, Datenbits, Parität und Stoppbits auf beiden Seiten exakt übereinstimmen müssen; andernfalls erkennt der Empfänger keine gültigen Rahmen und antwortet nicht.
-
-\textbf{Beispiel.} Das folgende Telegramm liest die Wirkleistung eines SDM230 mit der Adresse 1. Die Werte sind berechnet; die CRC wurde per Skript geprüft.
-
-\begingroup\small
-\begin{xltabular}{\textwidth}{l l >{\raggedright\arraybackslash\hsize=1.00\hsize}X}
-\caption{Beispieltelegramm „Wirkleistung lesen`` (berechnet) \label{tab:3.4}}\\
-\toprule
- & \textbf{Bytes (hex)} & \textbf{Bedeutung} \\
-\midrule
-\endfirsthead
-\multicolumn{3}{l}{\footnotesize\emph{Fortsetzung}}\\
-\toprule
- & \textbf{Bytes (hex)} & \textbf{Bedeutung} \\
-\midrule
-\endhead
-\bottomrule
-\endlastfoot
-Anfrage & \texttt{01 04 00 0C 00 02 B1 C8} & Adresse 1, FC 04, Startregister 0x000C, 2 Register, CRC \\
-Antwort & \texttt{01 04 04 44 E5 50 00 C2 83} & Adresse 1, FC 04, 4 Datenbytes, Wert 0x44E55000, CRC \\
-\end{xltabular}
-\endgroup
-
-Der Wert 0x44E55000 ist eine IEEE-754-Gleitkommazahl: Vorzeichenbit 0, Exponent 0x89 = 137, also 2\^{}(137−127) = 2\^{}10 = 1024, und Mantisse 1 + 0x655000/2\^{}23 ≈ 1,7915. Das Produkt ergibt 1834,5 W.
-
-Anfrage und Antwort umfassen zusammen 17 Byte. Bei 9600 Baud dauert die reine Übertragung damit etwa 18 ms, hinzu kommen die Bearbeitungszeit im Zähler und die Pausen. Selbst wenn je Zyklus sechs bis acht Register einzeln gelesen werden, bleibt der Zeitbedarf deutlich unter einer Sekunde.
+Abbildung~\ref{fig:3} zeigt ein Beispiel: Die Anfrage \texttt{01 04 00 0C 00 02 B1 C8} liest beim Zähler mit Adresse~1 die Wirkleistung aus Register 0x000C. Die Antwort enthält den Wert 0x44E55000, der als IEEE-754-Zahl \SI{1834,5}{\watt} ergibt. Die Werte sind berechnet, nicht gemessen.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth,height=0.75\textheight,keepaspectratio]{plakat/04_modbus_telegramm}
-\caption[Modbus-RTU-Telegramm Byte für Byte]{Modbus-RTU-Telegramm Byte für Byte.}
+\includegraphics[width=0.85\textwidth]{plakat/04_modbus_telegramm}
+\caption[Modbus-RTU-Telegramm Byte für Byte]{Modbus-RTU-Telegramm Byte für Byte: Lesen der Wirkleistung aus Register 0x000C (Beispielwerte, berechnet).}
 \label{fig:3}
 \end{figure}
 
-\textbf{Fehlerantworten.} Kann ein Server eine Anfrage nicht ausführen, antwortet er mit einer \emph{Exception}: Er setzt im Funktionscode das höchstwertige Bit (Funktionscode + 0x80) und sendet einen Fehlercode, zum Beispiel 01 (Funktion nicht unterstützt), 02 (ungültige Registeradresse) oder 03 (ungültiger Datenwert). Antwortet ein Server gar nicht, erkennt der Client das nur an einer Zeitüberschreitung (Timeout).
+Bei Modbus TCP wird dieselbe Protokolldateneinheit über eine TCP-Verbindung zu Port~502 übertragen \cite[S.~9]{ModbusTCP}. An die Stelle von Adresse und CRC tritt ein sieben Byte langer MBAP-Header mit einer \emph{Unit-ID} \cite[S.~5--6]{ModbusTCP}. Ein Modbus-LAN-Gateway übersetzt zwischen beiden Welten: Es nimmt TCP-Anfragen aus dem Netz an, gibt sie als RTU-Telegramm auf den RS485-Bus und wählt den Zähler über die Unit-ID aus \cite[S.~23]{ModbusTCP}.
 
-\textbf{Modbus TCP.} Bei Modbus TCP wird dieselbe Protokolldateneinheit, also Funktionscode und Daten, über eine TCP-Verbindung zum Port 502 übertragen. An die Stelle von Adresse und CRC tritt ein 7 Byte langer \emph{MBAP-Header} (Modbus Application Protocol) mit Transaktionskennung, Protokollkennung (immer 0), Länge und \emph{Unit-ID}. Die CRC entfällt, weil TCP die Integrität der Daten bereits sicherstellt. Ein \textbf{Modbus-LAN-Gateway} übersetzt zwischen beiden Welten: Es nimmt Modbus-TCP-Anfragen aus dem Netzwerk entgegen, sendet sie als RTU-Telegramm auf den RS485-Bus und schickt die Antwort zurück. Die Unit-ID wählt dabei den Zähler am RS485-Bus aus. Antwortet ein Zähler hinter dem Gateway nicht, meldet das Gateway dies mit den Exception-Codes 0A (Gateway-Pfad nicht verfügbar) oder 0B (Zielgerät antwortet nicht).
+\section{Elektronische Energiezähler}\label{sec:3.5}
 
-\hypertarget{sec:3.6}{%
-\section{Messprinzip elektronischer Energiezähler}\label{sec:3.6}}
+Ein elektronischer Wechselstromzähler greift die Spannung über einen hochohmigen Teiler ab und misst den Strom über einen Shunt oder Stromwandler. Ein Mess-IC tastet beide Signale mehrere tausend Mal pro Sekunde ab und berechnet daraus Effektivwerte, Wirk-, Blind- und Scheinleistung, Leistungsfaktor und Frequenz. Die Wirkenergie entsteht durch Integration der Wirkleistung, getrennt nach Bezug und Einspeisung, und wird nichtflüchtig gespeichert. Die zulässige Messabweichung ist in IEC~62053-21 in Genauigkeitsklassen festgelegt \cite{IEC62053-21}; der hier eingesetzte SDM230 erfüllt nach Herstellerangabe Klasse~1 \cite[Abschn.~3.2]{SDM230}.
 
-Ein elektronischer Wechselstromzähler wie der Eastron SDM230 wird in den Stromkreis zwischen Netz und Verbraucher geschaltet. Die Klemmen L-in und N-in führen zum Netz, L-out und N-out zum Verbraucher \cite{SDM230}.
+\section{Push-Prinzip hinter NAT und LTE}\label{sec:3.6}
 
-\textbf{Erfassung.} Die Spannung wird über einen hochohmigen Spannungsteiler zwischen Außenleiter und Neutralleiter abgegriffen. Der Strom wird über einen \textbf{Shunt} gemessen, einen sehr kleinen, genau bekannten Widerstand im Leiter, an dem eine stromproportionale Spannung abfällt. Alternativ werden Stromwandler eingesetzt. Ein spezialisierter Mess-IC tastet beide Signale mehrere tausend Mal pro Sekunde ab.
+Weil öffentliche IPv4-Adressen knapp sind, teilen sich die Geräte eines lokalen Netzes eine öffentliche Adresse. Der Router setzt bei ausgehenden Verbindungen die privaten Adressen um (Network Address Translation, NAT) und ordnet Antworten über eine Tabelle zu; eine von außen eingehende Verbindung kann er ohne Portweiterleitung keinem Gerät zuordnen \cite[Abschn.~5.7.2]{Tanenbaum2021}. RFC~3022 fasst das knapp zusammen: \enquote{In a traditional NAT, sessions are uni-directional, outbound from the private network.} \cite[Abschn.~2]{RFC3022} Mobilfunkanbieter setzen häufig zusätzlich Carrier-Grade-NAT ein: Der LTE-Router erhält dann selbst nur eine Adresse aus einem providerinternen Bereich wie 100.64.0.0/10 \cite[Abschn.~7]{RFC6598}, und eine Portweiterleitung am eigenen Router bleibt wirkungslos.
 
-\textbf{Berechnung.} Aus den Abtastwerten u(t) und i(t) berechnet der Zähler:
+Ein Server kann ein solches Gerät daher nicht abfragen (Pull). Funktionieren kann nur das Push-Prinzip, bei dem das Gerät die Verbindung zu einem Server mit öffentlicher Adresse selbst aufbaut. Daraus folgen zwei Konsequenzen für den Entwurf. Der Server kann dem Gerät Einstellungen nur in der Antwort auf dessen Anfragen mitteilen. Und geht ein Upload verloren, muss das Gerät den Fehler selbst erkennen, die Werte zwischenspeichern und später erneut senden.
 
-\begin{itemize}
-\tightlist
-\item
-  die Effektivwerte U und I als Wurzel aus dem Mittelwert der Quadrate,
-\item
-  die \textbf{Wirkleistung} P als Mittelwert des Produkts u(t)·i(t),
-\item
-  die \textbf{Scheinleistung} S = U·I,
-\item
-  die \textbf{Blindleistung} Q (bei sinusförmigen Größen Q = √(S² − P²)),
-\item
-  den \textbf{Leistungsfaktor} λ = P/S und die Netzfrequenz.
-\end{itemize}
+\section{Gesicherte Übertragung und Zeitsynchronisation}\label{sec:3.7}
 
-\textbf{Energie.} Die Wirkenergie entsteht durch zeitliche Integration der Wirkleistung. Der Zähler unterscheidet dabei nach der Energierichtung zwischen \textbf{Bezug} (Import, Energie fließt vom Netz zum Verbraucher) und \textbf{Einspeisung} (Export, etwa bei einer Photovoltaikanlage). Beide Zählerstände werden nichtflüchtig gespeichert und überstehen Spannungsausfälle.
+Bei der Übertragung über das öffentliche Internet sind Vertraulichkeit, Integrität und Authentizität zu sichern \cite[S.~7\,ff.]{Eckert2018}. TLS verschlüsselt die Verbindung und authentifiziert den Server über ein Zertifikat, dessen Kette das Gerät bis zu einem hinterlegten Wurzelzertifikat prüft \cite[Abschn.~4.4.2]{RFC8446}, \cite[S.~778\,ff.]{Eckert2018}. Unterbleibt diese Prüfung, ist die Verbindung zwar verschlüsselt, ein Angreifer könnte sich aber als Server ausgeben.
 
-\textbf{Genauigkeit.} Die Messgenauigkeit von Wirkenergiezählern ist in der Norm IEC 62053-21 in Klassen festgelegt. Der SDM230 erfüllt laut Datenblatt Klasse 1, das heißt, die Messabweichung der Wirkenergie liegt im spezifizierten Bereich innerhalb von ±1 \%. Für Spannung und Strom gibt das Datenblatt 0,5 \% an \cite{SDM230}.
+Das Gerät als Client authentifiziert TLS in der üblichen Konfiguration dagegen nicht. Dafür nutzt die Plattform einen Message Authentication Code \cite[S.~376\,ff.]{Eckert2018} nach dem HMAC-Verfahren \cite[Abschn.~2]{RFC2104} mit der Hashfunktion SHA-256 \cite[Abschn.~6.2]{FIPS180}. Gerät und Server teilen ein Geheimnis $K$, das Secret, und das Gerät sendet zu jeder Nachricht $m$ den Wert
+\begin{equation}
+\mathrm{HMAC}(K,m) = H\bigl((K \oplus \mathit{opad}) \,\Vert\, H((K \oplus \mathit{ipad}) \,\Vert\, m)\bigr)
+\end{equation}
+mit der Hashfunktion $H$ und den festen Füllmustern $\mathit{ipad}$ und $\mathit{opad}$. Der Server berechnet denselben Wert und vergleicht ihn in konstanter Zeit. Die Sicherheit des Verfahrens lässt sich auf Eigenschaften der zugrunde liegenden Hashfunktion zurückführen \cite[S.~1]{Bellare1996}; das Secret selbst wird nie übertragen.
 
-\textbf{Ausgabe.} Die Werte stehen auf dem Display, über einen Impulsausgang (S0-ähnlich, 1000 Impulse je kWh) und über die RS485-Schnittstelle mit Modbus RTU zur Verfügung. Für eine digitale Erfassung mit allen Messgrößen ist die Modbus-Schnittstelle die geeignete Wahl, weil der Impulsausgang nur die Energie liefert.
-
-\hypertarget{sec:3.7}{%
-\section{Netzwerkkommunikation hinter NAT und LTE: das Push-Prinzip}\label{sec:3.7}}
-
-Im Internet werden Geräte über IP-Adressen erreicht. Weil öffentliche IPv4-Adressen knapp sind, teilen sich in Heimnetzen alle Geräte eine öffentliche Adresse. Der Router setzt die privaten Adressen der Geräte bei ausgehenden Verbindungen auf seine öffentliche Adresse um (\emph{Network Address Translation}, NAT). Antworten auf eine ausgehende Verbindung ordnet er anhand einer Tabelle dem richtigen Gerät zu. Eine Verbindung, die von außen eingeht, kann er dagegen keinem Gerät zuordnen, solange keine Portweiterleitung eingerichtet ist.
-
-Mobilfunkanbieter gehen noch einen Schritt weiter: Bei \textbf{Carrier-Grade-NAT} (CGNAT) erhält bereits der LTE-Router selbst keine öffentliche Adresse, sondern eine Adresse aus einem Provider-internen Bereich (häufig 100.64.0.0/10 nach RFC 6598). Die Umsetzung auf eine öffentliche Adresse erfolgt im Netz des Anbieters, und dort teilen sich viele Kunden eine Adresse. Eine Portweiterleitung am eigenen Router hilft in diesem Fall nicht, weil eingehende Verbindungen den Router gar nicht erst erreichen.
-
-Daraus ergeben sich zwei grundsätzliche Kommunikationsmuster:
-
-\begin{itemize}
-\tightlist
-\item
-  \textbf{Pull:} Der Server fragt das Gerät in regelmäßigen Abständen ab. Dafür muss das Gerät von außen erreichbar sein, was hinter CGNAT nicht möglich ist, oder es wird ein VPN benötigt.
-\item
-  \textbf{Push:} Das Gerät baut die Verbindung selbst zu einem Server mit öffentlicher Adresse auf und überträgt seine Daten. Das funktioniert hinter jedem NAT, weil nur ausgehende Verbindungen benötigt werden.
-\end{itemize}
-
-Diese Arbeit verwendet wie gas\_logger und die Plattform Energielogger das Push-Prinzip. Es hat zwei Konsequenzen, die beim Entwurf zu berücksichtigen sind:
-
-\begin{enumerate}
-\def\labelenumi{\arabic{enumi}.}
-\tightlist
-\item
-  \textbf{Konfiguration nur als Antwort.} Der Server kann dem Gerät Einstellungen, etwa das gewünschte Upload-Intervall, nur in der Antwort auf eine Anfrage des Geräts mitteilen.
-\item
-  \textbf{Verlustbehandlung im Gerät.} Geht ein Upload verloren, kann der Server nicht nachfragen. Das Gerät muss den Fehler selbst erkennen, die Werte zwischenspeichern und später erneut senden.
-\end{enumerate}
-
-\hypertarget{sec:3.8}{%
-\section{Sichere Übertragung: TLS, HMAC-SHA256, Nonce und Zeitstempel}\label{sec:3.8}}
-
-Werden Messdaten über das öffentliche Internet übertragen, sind drei Schutzziele zu beachten: \textbf{Vertraulichkeit} (Dritte können die Daten nicht mitlesen), \textbf{Integrität} (Daten werden unterwegs nicht verändert) und \textbf{Authentizität} (der Server kann sicher sein, dass die Daten von genau diesem Gerät stammen, und das Gerät, dass es mit dem richtigen Server spricht).
-
-\textbf{TLS (HTTPS).} Transport Layer Security verschlüsselt die Verbindung zwischen Gerät und Server und schützt sie gegen Veränderung. Beim Verbindungsaufbau legt der Server ein Zertifikat vor, das von einer Zertifizierungsstelle (CA) signiert ist. Das Gerät prüft die Zertifikatskette bis zu einem vertrauenswürdigen Wurzelzertifikat, das es in seinem Speicher hält, und vergleicht den Servernamen. Unterbleibt diese Prüfung (in Arduino etwa durch \texttt{setInsecure(\allowbreak{})}), wäre die Verbindung zwar verschlüsselt, aber ein Angreifer könnte sich als Server ausgeben (\emph{Man-in-the-Middle}). Die Energielogger-Schnittstelle schreibt die Zertifikatsprüfung deshalb vor.
-
-\textbf{HMAC-SHA256.} TLS authentifiziert den Server, nicht aber das Gerät. Für die Authentifizierung des Geräts verwendet die Schnittstelle einen \emph{Hash-based Message Authentication Code} (HMAC) nach RFC 2104 mit der Hashfunktion SHA-256. Gerät und Server teilen ein gemeinsames Geheimnis, das \textbf{Secret}. Das Gerät berechnet über die zu sendende Nachricht m den Wert
-
-HMAC(K, m) = SHA256((K ⊕ opad) ‖ SHA256((K ⊕ ipad) ‖ m)),
-
-wobei K der Schlüssel ist und ipad und opad feste Füllmuster sind. Das Ergebnis wird als Signatur mitgesendet. Der Server berechnet denselben Wert mit seinem gespeicherten Secret und vergleicht. Stimmen beide überein, ist die Nachricht unverändert und stammt von einem Absender, der das Secret kennt. Das Secret selbst wird dabei nie übertragen. Den Vergleich führt der Server zeitkonstant durch, damit aus der Antwortzeit keine Rückschlüsse auf die Signatur möglich sind.
-
-\textbf{Schutz gegen Wiederholung.} Eine abgefangene, gültig signierte Nachricht könnte ein Angreifer später erneut einspielen (\emph{Replay-Angriff}). Dagegen helfen zwei Maßnahmen, die in die Signatur einfließen:
-
-\begin{itemize}
-\tightlist
-\item
-  Ein \textbf{Zeitstempel} gibt die Sendezeit an. Der Server weist Anfragen zurück, deren Zeitstempel mehr als ±300 s von seiner Uhr abweicht. Eine alte Nachricht wird damit wertlos.
-\item
-  Eine \textbf{Nonce} (\emph{number used once}) ist ein Zufallswert, den der Server sich je Gerät merkt. Eine zweite Anfrage mit derselben Nonce innerhalb des Zeitfensters wird abgelehnt.
-\end{itemize}
-
-Signiert wird bei der Energielogger-Schnittstelle die Zeichenkette \texttt{Zeitstempel + "\textbackslash{}n" + Nonce + "\textbackslash{}n" + Body}, wobei der Body als exakt die Bytes verwendet wird, die auch gesendet werden. Wird die Nachricht nach dem Signieren auch nur in der Reihenfolge der JSON-Felder verändert, stimmt die Signatur nicht mehr.
+Eine abgefangene, gültig signierte Nachricht könnte später erneut eingespielt werden. Dagegen fließen ein Zeitstempel und eine Nonce, ein nur einmal verwendeter Zufallswert, in die Signatur ein \cite[S.~87\,ff.]{Hellmann2022}. Der Server weist Nachrichten zurück, deren Zeitstempel mehr als \SI{300}{\second} von seiner Uhr abweicht, und merkt sich die Nonces innerhalb dieses Fensters \cite[Anhang~A.2, A.5]{PfenningREADME}. Abbildung~\ref{fig:4} zeigt den Ablauf von Anmeldung und Upload.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth,height=0.75\textheight,keepaspectratio]{plakat/03_ablauf_anmeldung_upload}
-\caption[Ablauf von Anmeldung (Discovery) und signiertem Upload]{Ablauf von Anmeldung (Discovery) und signiertem Upload.}
+\includegraphics[width=0.85\textwidth]{plakat/03_ablauf_anmeldung_upload}
+\caption[Anmeldung und signierter Upload]{Anmeldung (Discovery) und signierter Upload mit HMAC-SHA256, Zeitstempel und Nonce, nach \cite[Anhang~A.4--A.5]{PfenningREADME}.}
 \label{fig:4}
 \end{figure}
 
-\hypertarget{sec:3.9}{%
-\section{Zeitsynchronisation mit SNTP}\label{sec:3.9}}
+Damit setzt das Verfahren eine korrekte Uhr voraus. Ein ESP32 besitzt keine batteriegepufferte Echtzeituhr, sodass seine Systemzeit nach jedem Neustart neu gestellt werden muss. Dazu dient das Simple Network Time Protocol, eine vereinfachte Form von NTP, bei der der Client per UDP einen Zeitserver abfragt und die Laufzeit der Anfrage berücksichtigt \cite[Abschn.~14]{RFC5905}. Zeiten werden als Unix-Zeit in UTC geführt; in Ortszeit umgerechnet wird erst bei der Darstellung.
 
-Ein Mikrocontroller wie der ESP32 besitzt in der Regel keine batteriegepufferte Echtzeituhr. Nach jedem Neustart beginnt seine Systemzeit bei null. Für das DAQ-System ist eine korrekte Uhrzeit jedoch in zweifacher Hinsicht notwendig: Jeder Messwert braucht einen Messzeitpunkt, und die Signatur der Uploads enthält einen Zeitstempel, den der Server mit ±300 s Toleranz prüft.
+\section{Firmware-Ebenen für den ESP32}\label{sec:3.8}
 
-Das \textbf{Simple Network Time Protocol} (SNTP, RFC 4330, heute Teil von RFC 5905) ist eine vereinfachte Form des Network Time Protocol. Der Client fragt per UDP (Port 123) einen Zeitserver ab und korrigiert seine Uhr unter Berücksichtigung der Laufzeit der Anfrage. In Deutschland betreibt die Physikalisch-Technische Bundesanstalt öffentliche Zeitserver (z. B. \texttt{ptbtime1.\allowbreak{}ptb.\allowbreak{}de}), die an die gesetzliche Zeit angebunden sind; daneben gibt es den Serververbund \texttt{pool.\allowbreak{}ntp.\allowbreak{}org}. Eine Genauigkeit im Bereich von Millisekunden ist für dieses Projekt mehr als ausreichend.
+Für ESP32-Mikrocontroller gibt es mehrere aufeinander aufbauende Programmierebenen. ESP-IDF ist das Framework des Herstellers auf Basis von FreeRTOS mit Treibern, Netzwerk- und TLS-Stapel, nichtflüchtigem Speicher (NVS) und Task-Watchdog \cite{ESPIDF}. Der Arduino-ESP32-Core setzt darauf auf und öffnet das Ökosystem der Arduino-Bibliotheken; den ESP32-P4 unterstützt er in der Versionsreihe~3.x \cite{ArduinoESP32}. ESPHome erzeugt schließlich aus einer deklarativen YAML-Konfiguration den C++-Code und unterstützt den ESP32-P4 seit Version 2025.6 \cite{ESPHome2025.6}.
 
-Alle Zeiten werden in dieser Arbeit als \textbf{Unix-Zeit} angegeben, also als Anzahl der Sekunden seit dem 01.01.1970, 00:00 Uhr UTC. Die Unix-Zeit ist unabhängig von Zeitzonen und Sommerzeit; die Umrechnung in die Ortszeit erfolgt erst bei der Darstellung. Ein Gerät darf erst dann Messzeitpunkte vergeben und Uploads signieren, wenn seine Uhr nachweislich gestellt ist. Als einfaches Kriterium dient, dass die Systemzeit nach einem festen Datum in der Vergangenheit liegt.
-
-\hypertarget{sec:3.10}{%
-\section{Mikrocontroller-Firmware: Arduino-Framework, ESP-IDF und ESPHome}\label{sec:3.10}}
-
-Für die Programmierung von ESP32-Mikrocontrollern stehen mehrere aufeinander aufbauende Ebenen zur Verfügung:
-
-\begin{itemize}
-\tightlist
-\item
-  \textbf{ESP-IDF} (\emph{Espressif IoT Development Framework}) ist das offizielle Entwicklungs-Framework des Herstellers Espressif. Es basiert auf dem Echtzeitbetriebssystem FreeRTOS und stellt Treiber für alle Peripherieeinheiten, Netzwerkstapel (lwIP), TLS (mbedTLS), einen nichtflüchtigen Schlüssel-Wert-Speicher (NVS) und einen Watchdog bereit.
-\item
-  Der \textbf{Arduino-ESP32-Core} setzt auf ESP-IDF auf und bietet die vertraute Arduino-Programmierschnittstelle mit \texttt{setup(\allowbreak{})} und \texttt{loop(\allowbreak{})} sowie Klassen wie \texttt{Serial}, \texttt{ETH} oder \texttt{HTTPClient}. Er erlaubt den Zugriff auf das umfangreiche Ökosystem an Arduino-Bibliotheken. Unterstützung für den ESP32-P4 gibt es ab Version 3.x des Cores.
-\item
-  \textbf{ESPHome} ist ein Werkzeug, das aus einer deklarativen YAML-Konfiguration automatisch C++-Code erzeugt, kompiliert und auf den Mikrocontroller lädt. Sensoren, Busse und Netzwerk werden mit wenigen Zeilen konfiguriert; eigene Logik lässt sich über C++-Lambdas und eingebundene Header-Dateien ergänzen. ESPHome unterstützt den ESP32-P4 seit Version 2025.6 \cite{ESPHome2025.6}.
-\end{itemize}
-
-Für die Wahl der Ebene ist abzuwägen zwischen Kontrolle und Nachvollziehbarkeit (eigene Firmware in C++) einerseits und Entwicklungsaufwand und Wiederverwendung (ESPHome mit fertigen Komponenten) andererseits. Kapitel~\ref{sec:4.5} bewertet beide Wege für dieses Projekt.
-
-\textbf{Watchdog.} Eingebettete Systeme, die unbeaufsichtigt laufen, sollten sich aus einem Hängenbleiben selbst befreien können. Ein \textbf{Task-Watchdog} ist ein Zeitgeber, den die überwachte Programmschleife regelmäßig zurücksetzen muss. Bleibt das Zurücksetzen länger als die eingestellte Zeit aus, löst der Watchdog einen Neustart aus. Nach dem Neustart lässt sich der Grund (\emph{Reset Reason}) abfragen, was für die Diagnose im Dauerbetrieb wertvoll ist.
+Ein Task-Watchdog ist ein Zeitgeber, den die überwachte Programmschleife regelmäßig zurücksetzen muss. Bleibt das aus, meldet er den Fehler und kann, wenn so konfiguriert, einen Neustart auslösen, dessen Ursache sich danach abfragen lässt \cite{ESPIDFWDT}.

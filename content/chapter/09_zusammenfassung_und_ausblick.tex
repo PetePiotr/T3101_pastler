@@ -1,83 +1,23 @@
 %!TEX root = ../../main.tex
-% Automatisch aus studienarbeit/09_Zusammenfassung_und_Ausblick.md erzeugt, danach frei editierbar.
 
-\hypertarget{sec:9}{%
-\chapter{Zusammenfassung und Ausblick}\label{sec:9}}
+\chapter{Zusammenfassung und Ausblick}\label{sec:9}
 
-\hypertarget{sec:9.1}{%
-\section{Zusammenfassung}\label{sec:9.1}}
+\section{Zusammenfassung}\label{sec:9.1}
 
-Ziel der Arbeit war ein netzwerkfähiges Datenerfassungssystem, das Temperaturen einer Heizungsanlage und Verbrauchsdaten von Modbus-Stromzählern zuverlässig erfasst, über das Internet überträgt, dauerhaft speichert und darstellt. Als Grundidee wurde aus dem Projekt gas\_logger das Push-Prinzip übernommen: Das Gerät baut jede Verbindung selbst auf und funktioniert deshalb auch hinter einem LTE-Router ohne öffentliche IP-Adresse.
+Ziel der Arbeit war ein netzwerkfähiges Datenerfassungssystem, das die Temperaturen einer Heizungsanlage und die Werte eines Modbus-Stromzählers zuverlässig erfasst, über das Internet überträgt und darstellt. Aus dem Projekt gas\_logger wurde das Push-Prinzip übernommen, durch das das Gerät auch hinter einem LTE-Router ohne öffentliche IP-Adresse arbeitet.
 
-Während der Bearbeitung hat sich der Rahmen verändert. Statt einer eigenen PHP-Anwendung nutzen drei Studienarbeiten die gemeinsame Plattform Energielogger von Martin Pfenning, die Datenannahme, Speicherung und Benutzerverwaltung übernimmt. Der Schwerpunkt dieser Arbeit hat sich dadurch auf das Messgerät und die Darstellung der Messwerte verlagert. Die Abgrenzung zwischen eigener Leistung und Fremdleistung ist in Kapitel~\ref{sec:2.4} dokumentiert.
+Auf Basis der bereitgestellten Hardware wurden die Verdrahtung mit zwei 1-Wire-Bussen und einem galvanisch getrennten RS485-Wandler ausgelegt und eine objektorientierte Firmware entwickelt. Sie verwaltet eine variable Zahl von Fühlern, enthält einen driftfreien Messzyklus, eine Plausibilitätsprüfung mit einer eigenen Regel für den Einschaltwert von \SI{85}{\celsius}, eine verlustfreie Dekodierung der Zählerregister, das Überspringen nicht erreichbarer Zähler und einen Watchdog. Übersetzung und Code-Review deckten vier Fehler vor dem ersten Einsatz auf. Unit-Tests und eine Simulation auf dem PC belegen die Logik auch in Grenzfällen.
 
-Erreicht wurde Folgendes:
+Für die Anbindung an die gemeinsame Plattform wurde statt des vorhandenen ESPHome-Package ein eigener Client in die Firmware aufgenommen. Er meldet das Gerät selbstständig an, signiert jeden Upload mit HMAC-SHA256 und hält die Werte in einer Warteschlange im PSRAM, bis der Server sie bestätigt. Bei 16~Werten je Viertelstunde überbrückt sie Netzausfälle von rund 13~Tagen. Am Versuchsaufbau lief das System mit bis zu neun Fühlern, meldete sich an der Plattform an, ließ sich im Portal einrichten und übertrug die Werte der Fühler und des Zählers. Für die Darstellung der Verläufe liegt ein Konzept vor.
 
-\begin{itemize}
-\tightlist
-\item
-  \textbf{Hardwarekonzept:} Ein ESP32-P4-Board mit Ethernet und PoE, zwölf DS18B20-Fühler auf zwei 1-Wire-Bussen und ein Eastron SDM230 über einen galvanisch getrennten RS485-Wandler. Busaufteilung, Verdrahtung und Pinbelegung sind ausgelegt und in einem Schaltplan dokumentiert.
-\item
-  \textbf{Firmware:} Eine objektorientierte Firmware in C++ mit einer gemeinsamen Schnittstelle für Messquellen, Konfiguration über Konstruktoren und austauschbarem Modbus-Übertragungsweg (RTU oder TCP). Sie enthält einen driftfreien, überlaufsicheren Messzyklus, eine Plausibilitätsprüfung mit einer eigens entwickelten Regel für den 85-°C-Einschaltwert, eine verlustfreie Dekodierung der Zählerregister, das Überspringen nicht erreichbarer Zähler und einen Watchdog.
-\item
-  \textbf{Qualitätssicherung:} Ein Code-Review fand sechs Fehler, darunter die Inkompatibilität der Standardbibliothek OneWire mit dem ESP32-P4 und eine zu kurze Wandlungszeit, die in einem einfachen Funktionstest kaum aufgefallen wäre. Kompilierprüfung, Unit-Tests und eine Host-Simulation mit nachgebildeter Hardware belegen, dass der Code fehlerfrei übersetzt und seine Logik auch in Grenzfällen richtig arbeitet.
-\item
-  \textbf{Praxistest:} Das System wurde am realen Aufbau getestet. \offen{Kernergebnisse einfügen}
-\item
-  \textbf{Konfiguration im Portal:} Das Gerät ist im Portal konfigurierbar. Dort wird es einem Gebäude zugeordnet und benannt, seine Sensoren werden übernommen oder ignoriert, das Secret lässt sich erneuern, und das Upload-Intervall gibt der Server vor. Für keine dieser Änderungen muss das Gerät neu programmiert werden.
-\item
-  \textbf{Anbindung:} Die Schnittstelle der Plattform wurde analysiert, eine Sensorbeschreibung für das Gerät vorgeschlagen und zwei Wege zur Anbindung bewertet. Dabei wurde ein möglicher Engpass identifiziert: Mit den Standardwerten des Package können mehr Werte anfallen, als je Intervall übertragen werden.
-\item
-  \textbf{Vorarbeit Datenhaltung:} Ein eigenes, getestetes Datenmodell mit exakter Tagesverbrauchsberechnung und ein Test-Empfänger nach dem Prinzip „erst speichern, dann bestätigen``.
-\end{itemize}
+\section{Grenzen}\label{sec:9.2}
 
-\offen{ergänzen nach Abschluss} Ergebnisse der Inbetriebnahme, des Dauertests und der Visualisierung in zwei bis drei Sätzen, z. B. Verfügbarkeit, Verwerfungsquote, Anzahl Neustarts, Stand der Darstellung im Portal.
+Die Ergebnisse stammen aus einem Versuchsaufbau. An der Heizungsanlage wurde noch nicht gemessen, mehr als neun Fühler gleichzeitig wurden nicht erprobt, und weder eine Kalibrierung gegen ein Referenzthermometer noch ein Vergleich der Fühler untereinander fand statt. Ein Dauertest über mehrere Wochen steht noch aus, sodass der unbeaufsichtigte Betrieb (N2) bisher nicht belegt ist. Die Fehlerfälle wurden überwiegend in der Simulation geprüft, und die Testumgebung im Repository muss erst an die Energielogger-Schnittstelle angepasst werden (Abschnitt~\ref{sec:8.2}). Auf Geräteseite erkennt die Firmware neue oder getauschte Fühler erst nach einem Neustart, und der Inhalt der Warteschlange geht bei einem Neustart verloren. Die Darstellung der Verläufe im Portal ist noch nicht umgesetzt.
 
-\hypertarget{sec:9.2}{%
-\section{Grenzen und kritische Betrachtung}\label{sec:9.2}}
+\section{Ausblick}\label{sec:9.3}
 
-\begin{itemize}
-\tightlist
-\item
-  \textbf{Umfang des Praxistests:} Das System wurde am realen Aufbau getestet. Die Aussagekraft des Tests ist auf diesen einen Aufbau und den Testzeitraum begrenzt; Langzeitverhalten über mehrere Heizperioden ist damit noch nicht belegt. \offen{an Testdauer anpassen}
-\item
-  \textbf{Abweichung von der Aufgabenstellung:} Die serverseitige Teilaufgabe wurde nicht selbst umgesetzt, sondern über die gemeinsame Plattform gelöst. Dies erfolgte auf Wunsch des Betreuers. Falls die Zähler direkt per RS485 statt über das Modbus-LAN-Gateway ausgelesen werden, ist auch diese Abweichung zu begründen.
-\item
-  \textbf{Messgenauigkeit:} Die Genauigkeit der Temperaturmessung wird bei Anlegefühlern stärker durch die Montage (Wärmekontakt, Isolierung) bestimmt als durch den Sensor selbst. Eine Kalibrierung gegen ein Referenzthermometer wurde nicht durchgeführt \offen{anpassen, falls doch}.
-\item
-  \textbf{Fühler nur beim Start erkannt:} Neue oder getauschte Fühler werden erst nach einem Neustart gefunden.
-\item
-  \textbf{Abhängigkeit von der Plattform:} Verfügbarkeit, Rate-Limits und Datenhaltung liegen außerhalb des eigenen Einflusses.
-\end{itemize}
+Die nächsten Schritte ergeben sich unmittelbar aus diesen Grenzen: die Montage an der Heizungsanlage, ein Dauertest über mindestens zwei Wochen mit Auswertung der Diagnosedaten und die Umsetzung der Darstellung nach dem Konzept aus Abschnitt~\ref{sec:7.5}. Parallel dazu sind die Tests auf dem PC an die neue Schnittstelle anzupassen, damit spätere Änderungen wieder automatisch geprüft werden.
 
-\hypertarget{sec:9.3}{%
-\section{Ausblick}\label{sec:9.3}}
+Bisher erfordert ein anderer Zähler ein erneutes Flashen, weil die Registertabelle in der Firmware steht. Langfristig soll der Nutzer bei der Einrichtung das Modell des Modbus-Stromzählers auswählen, woraufhin die passenden Register automatisch aus einem Geräteprofil übernommen werden. Für Zähler ohne Profil sollen sich die Register manuell festlegen lassen. Nach dem Push-Prinzip kann der Server die Registertabelle in seiner Antwort übermitteln, und das Gerät legt sie im NVS ab. Ebenso soll das Benennen von Sensoren und Messstellen eingängiger werden. Ob diese Einrichtung über das Portal oder über eine vom ESP32 selbst bereitgestellte Weboberfläche erfolgt, steht noch nicht fest. Die Registertabelle erlaubt zudem weitere Zähler am selben Bus, auch dreiphasige Modelle, deren Schlüssel je Phase mit der Plattform abzustimmen wären. Aus den Verläufen lassen sich Kennzahlen wie die Spreizung je Heizkreis ableiten, bei kürzerem Messtakt auch die Zahl der Brennerstarts.
 
-Aus der Arbeit ergeben sich folgende mögliche Erweiterungen:
-
-\begin{enumerate}
-\def\labelenumi{\arabic{enumi}.}
-\tightlist
-\item
-  \textbf{Mehrere Zähler und Dreiphasenzähler.} Die Registertabelle erlaubt weitere Zähler am selben Bus ohne Programmänderung. Für Dreiphasenzähler wie den Eastron SDM630 sind die Schlüssel je Phase (\texttt{modbus\_\allowbreak{}<id>.\allowbreak{}voltage\_\allowbreak{}l1} usw.) mit der Plattform abzustimmen.
-\item
-  \textbf{Strom als eigenes Verbrauchsmedium.} Bisher landen Stromzählerwerte als Sensoren am Gerät. Eine Einbindung als Verbrauchsmedium mit eigener Auswertung ist in der Schnittstelle als offener Punkt vorgesehen. Dabei wäre zu klären, wie die automatisch erfassten Werte der Gebäudetechnik mit den online eingereichten Stromdaten der Mieter zusammengeführt werden.
-\item
-  \textbf{Auswertungen für die Heizung.} Aus den Temperaturverläufen lassen sich Kennzahlen ableiten: Spreizung je Heizkreis, Taktung des Wärmeerzeugers (Anzahl der Brennerstarts aus dem Vorlaufverlauf), Speicherladezyklen. In Verbindung mit einem Wärmemengenzähler oder dem Stromverbrauch einer Wärmepumpe ließe sich eine Arbeitszahl berechnen.
-\item
-  \textbf{Alarmierung.} Grenzwertüberschreitungen (z. B. zu geringe Speichertemperatur) oder ausbleibende Uploads könnten serverseitig per E-Mail gemeldet werden.
-\item
-  \textbf{Laufzeit-Erkennung neuer Fühler.} Ein periodisches Absuchen der 1-Wire-Busse würde einen Fühlertausch ohne Neustart erkennen.
-\item
-  \textbf{Erweiterte Konfiguration aus dem Portal.} Schon heute ist das Gerät im Portal konfigurierbar (Zuordnung, Sensoren, Secret, Upload-Intervall). Künftig könnten weitere Einstellungen wie Messintervalle je Sensor oder Plausibilitätsgrenzen über Felder in der Serverantwort hinzukommen; die Schnittstelle ist dafür erweiterbar ausgelegt.
-\item
-  \textbf{Over-the-Air-Updates.} Für ein Gerät, das in einem entfernten Heizraum hinter einem LTE-Router läuft, wären signierte Firmware-Updates über das Netz eine wesentliche Erleichterung.
-\end{enumerate}
-
-% Abbildung 13 ist optional
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=\textwidth,height=0.75\textheight,keepaspectratio]{plakat/06_kennzahlen}
-\caption[Kennzahlen des Aufbaus (Herstellerangaben und Auslegungswerte, keine eigenen Messergebnisse)]{Kennzahlen des Aufbaus (Herstellerangaben und Auslegungswerte, keine eigenen Messergebnisse).}
-\label{fig:13}
-\end{figure}
+Auf Geräteseite wären ein periodisches Absuchen der 1-Wire-Busse, eine Sicherung der Warteschlange über einen Neustart hinweg und signierte Firmware-Updates über das Netz die naheliegenden Erweiterungen.
